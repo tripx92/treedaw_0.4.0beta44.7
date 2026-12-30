@@ -50,7 +50,7 @@ fun ClipWarpView(ui: UiState) {
     Column(Modifier.fillMaxSize().background(Pal.bg).padding(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (t == null || s < 0 || s >= ui.sceneCount) { Text("Select a clip in SESSION", color = Pal.dim, fontSize = 12.sp); return@Column }
         val clip = t.clips[s]
-        Row(Modifier.fillMaxWidth().height(22.dp).background(Pal.panel2, RoundedCornerShape(3.dp)).padding(horizontal = 3.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(26.dp).background(Pal.panel2, RoundedCornerShape(3.dp)).padding(horizontal = 3.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
             Btn(if (inspector) "◀" else "▶", inspector, Modifier.width(22.dp).height(18.dp), Pal.orange) { inspector = !inspector }
             Box(Modifier.width(6.dp).height(14.dp).background(Pal.trackColor(t.color), RoundedCornerShape(1.dp)))
             Text("${t.id + 1} ${t.name} · ${if (clip.empty) "empty" else clip.name}", color = Pal.text, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false)
@@ -81,7 +81,7 @@ fun ClipWarpView(ui: UiState) {
         if (sliceDlg && clip.type == 1) SliceToKitDialog(ui, t, s) { sliceDlg = false }
         if (EnvUi.open) ClipEnvEditor(ui, t, s, clip)
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (inspector) Live11Inspector(ui, t, s, clip, Modifier.fillMaxHeight())
+            if (inspector) Live11Inspector(ui, t, s, clip, Modifier.fillMaxHeight().clipToBounds())
             if (tools) {
                 Column(Modifier.width(196.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (clip.type == 1) { SamplerSection(ui, t, s, clip); AudioToMidiSection(ui, t, s) }
@@ -90,7 +90,7 @@ fun ClipWarpView(ui: UiState) {
             }
             if (clip.type == 2 && clip.info[30] > 0.5f) StepSeqEditor(ui, t, s, Modifier.weight(1f).fillMaxHeight())
             else if (clip.type == 2) PianoRoll(ui, t, s, false, Modifier.weight(1f).fillMaxHeight())
-            else if (clip.type == 1) WaveEditor(ui, t, s, clip, Modifier.weight(1f).fillMaxHeight())
+            else if (clip.type == 1) WaveEditor(ui, t, s, clip, Modifier.weight(1f).fillMaxHeight().clipToBounds())
         }
     }
 }

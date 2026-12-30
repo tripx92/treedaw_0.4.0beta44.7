@@ -129,7 +129,7 @@ fun PianoRoll(ui: UiState, t: TrackUi, s: Int, readOnly: Boolean, modifier: Modi
     val v = remember(t.id, s) { RollView() }
     val sel = remember(notes) { mutableStateListOf<Int>() }
     val grid = ClipGrid.step()
-    var mode by remember { mutableIntStateOf(0) }
+    var mode by remember { mutableIntStateOf(1) }
     var fold by remember(t.id) { mutableStateOf(false) }
     var scaleOnly by remember(t.id) { mutableStateOf(false) }
     var laneMode by remember { mutableIntStateOf(0) }   // 0 скрыто, 1 Velocity + Range, 2 Probability, 3 MPE Expressions
@@ -506,8 +506,17 @@ fun PianoRoll(ui: UiState, t: TrackUi, s: Int, readOnly: Boolean, modifier: Modi
         Row(Modifier.weight(1f).fillMaxWidth()) {
             Canvas(Modifier.width(34.dp).fillMaxHeight().pointerInput(Unit) {
                 awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false); var ly = down.position.y
-                    val r = track(down.id) { p -> v.sy -= p.y - ly; ly = p.y; v.clamp() }; if (r == 1) pinch(v)
+                    val down = awaitFirstDown(requireUnconsumed = false); var lx = down.position.x; var ly = down.position.y
+                    val r = track(down.id) { p ->
+                        val dx = p.x - lx; val dy = p.y - ly
+                        if (abs(dx) > 0.5f) {
+                            val anchorRow = (down.position.y + v.sy) / v.rh
+                            val zf = kotlin.math.exp((dx / (60f * v.dens)).toDouble()).toFloat()
+                            v.rh = (v.rh * zf).coerceIn(10f * v.dens, 36f * v.dens)
+                            v.sy = anchorRow * v.rh - down.position.y
+                        }
+                        v.sy -= dy; lx = p.x; ly = p.y; v.clamp()
+                    }; if (r == 1) pinch(v)
                 }
             }) {
                 v.rev; val d = v.dens
@@ -521,9 +530,13 @@ fun PianoRoll(ui: UiState, t: TrackUi, s: Int, readOnly: Boolean, modifier: Modi
                         drawRect(if (tonic) Pal.orange else Color(0xFF00C8FF), Offset(size.width - bw2, y + 1f), Size(bw2, max(2f, v.rh - 2f))) }
                 }
             }
+            val noteTapTime = remember { LongArray(1) { Long.MIN_VALUE / 2 } }
+            val noteTapPos = remember { FloatArray(2) }
+            fun resizeZonePx(nw: Float, d: Float): Float = if (nw <= 24f * d) max(7f * d, nw * 0.40f) else (nw * 0.28f).coerceIn(10f * d, 16f * d)
             Canvas(Modifier.weight(1f).fillMaxHeight().onSizeChanged { v.w = it.width.toFloat(); v.h = it.height.toFloat(); v.clamp() }
                 .mouseButtons(
                     onSecondary = { o -> if (!readOnly) { val i = hit(o.x, o.y); if (i >= 0) { notes.removeAt(i); sel.clear(); commit() } } },
+                    onSecondaryDrag = { o -> if (!readOnly) { val i = hit(o.x, o.y); if (i >= 0) { notes.removeAt(i); sel.clear(); commit() } } },
                     onMiddleDrag = { d -> v.sx -= d.x; v.sy -= d.y; v.clamp() },
                     onWheelX = { dx, _ -> v.sx += dx * v.bw * 1.5f; v.clamp(); true },
                     onWheel = { dy, pos ->
@@ -535,17 +548,22 @@ fun PianoRoll(ui: UiState, t: TrackUi, s: Int, readOnly: Boolean, modifier: Modi
                                 for (k in targets) if (k in notes.indices) notes[k][3] = (notes[k][3] + step).coerceIn(1f, 127f)
                                 commit()
                             }
-                        } else if (MouseMods.ctrl) { v.sy += dy * v.rh * 6f; v.clamp() }
-                        else if (MouseMods.shift) { v.sx += dy * v.bw * 1.5f; v.clamp() }
-                        else {   // колесо мыши по умолчанию: плавный зум по времени вокруг курсора (единая основа с Audio Clip)
+                        } else if (MouseMods.ctrl && MouseMods.shift) {
+                            val d = v.dens; val old = v.rh; val nrh = (old * (if (dy < 0f) 1.16f else 1f / 1.16f)).coerceIn(10f * d, 36f * d)
+                            val row = (pos.y + v.sy) / old; v.rh = nrh; v.sy = row * nrh - pos.y; v.clamp()
+                        } else if (MouseMods.ctrl) {
                             val d = v.dens; val old = v.bw; val nb = (old * (if (dy < 0f) 1.16f else 1f / 1.16f)).coerceIn(6f * d, 320f * d)
                             val beat = (pos.x + v.sx) / old; v.bw = nb; v.sx = beat * nb - pos.x; v.clamp()
+                        } else if (MouseMods.shift) {
+                            v.sx += dy * v.bw * 1.5f; v.clamp()
+                        } else {
+                            v.sy += dy * v.rh * 3f; v.clamp()
                         }
                         true
                     },
                     hover = { o, _ -> val i = hit(o.x, o.y)
                         if (i < 0) { if (!readOnly && abs(o.x - (len * v.bw - v.sx)) <= 10f * v.dens) Cursors.resizeH else null } else { val n = notes[i]; val nx = n[0] * v.bw - v.sx; val nw = n[1] * v.bw
-                            if (!readOnly && o.x > nx + nw - max(8f * v.dens, min(6f * v.dens, nw * 0.3f))) Cursors.resizeH else Cursors.hand } })
+                            if (!readOnly && o.x >= nx + nw - resizeZonePx(nw, v.dens)) Cursors.resizeH else Cursors.hand } })
                 .pointerInput(notes, readOnly) {
                     val slop = viewConfiguration.touchSlop; val longMs = viewConfiguration.longPressTimeoutMillis
                     awaitEachGesture {
@@ -553,46 +571,41 @@ fun PianoRoll(ui: UiState, t: TrackUi, s: Int, readOnly: Boolean, modifier: Modi
                         if (readOnly) { var lx = down.position.x; var ly = down.position.y; val r = track(id) { p -> v.sx -= p.x - lx; v.sy -= p.y - ly; lx = p.x; ly = p.y; v.clamp() }; if (r == 1) pinch(v); return@awaitEachGesture }
                         val i = hit(down.position.x, down.position.y)
                         if (i < 0 && abs(down.position.x - (len * v.bw - v.sx)) <= 12f * d) { down.consume(); var ce = len; val r = track(id) { p -> ce = max(0.25f, v.snap(v.beatAt(p.x))).coerceIn(0.25f, 512f); v.pe = ce }; if (r == 0 && ce != len) ui.setClipLen(t, s, ce); v.pe = -1f; if (r == 1) pinch(v); return@awaitEachGesture }
+                        fun qSnap(b: Float) = if (MouseMods.alt) max(0f, b) else v.snap(b)
+                        fun qFloor(b: Float) = if (MouseMods.alt) max(0f, b) else v.floorSnap(b)
+                        val isDbl = (down.uptimeMillis - noteTapTime[0] < 320L) && hypot(down.position.x - noteTapPos[0], down.position.y - noteTapPos[1]) < 16f * d
+                        noteTapTime[0] = down.uptimeMillis; noteTapPos[0] = down.position.x; noteTapPos[1] = down.position.y
                         if (i < 0) {
-                            if (v.mode == 0) {
+                            if (v.mode == 0 || isDbl) {
                                 sel.clear()
-                                fun qSnap(b: Float) = if (MouseMods.shift) max(0f, b) else v.snap(b)
-                                fun qFloor(b: Float) = if (MouseMods.shift) max(0f, b) else v.floorSnap(b)
-                                when (intent(down, slop, longMs, false)) {
-                                    1 -> if (notes.size < 512) {
-                                        val st = qFloor(v.beatAt(down.position.x)).coerceIn(0f, 511f); val p = snapPitch(v.rows[v.rowAt(down.position.y)])
-                                        ClipGrid.cursor = st
-                                        notes.add(floatArrayOf(st, v.grid, p.toFloat(), 100f, 100f, 0f, 0f, 64f, 64f)); sel.add(notes.size - 1); commit()
+                                if (notes.size < 512) {
+                                    val st = qFloor(v.beatAt(down.position.x)).coerceIn(0f, 511f)
+                                    val p = snapPitch(v.rows[v.rowAt(down.position.y)])
+                                    ClipGrid.cursor = st
+                                    notes.add(floatArrayOf(st, v.grid, p.toFloat(), 100f, 100f, 0f, 0f, 64f, 64f))
+                                    val ni = notes.size - 1; sel.add(ni); v.rev++
+                                    val r = track(id) { q ->
+                                        val endB = qSnap(v.beatAt(q.x))
+                                        val nl = if (MouseMods.alt) max(0.03125f, endB - st) else max(v.grid, endB - st)
+                                        val np = snapPitch(v.rows[v.rowAt(q.y)])
+                                        notes[ni] = noteWith(notes[ni], du = nl, pt = np.toFloat())
+                                        lastLen = nl; v.rev++
                                     }
-                                    2 -> if (notes.size < 512) {
-                                        // Режим Draw (Ableton-style): протяжка рисует ноты по шагам сетки с высотой под курсором
-                                        var lastCell = -1
-                                        fun paintStep(px: Float, py: Float) {
-                                            if (notes.size >= 512) return
-                                            val st = qFloor(v.beatAt(px)).coerceIn(0f, 511f)
-                                            val cell = (st / max(0.03125f, v.grid)).roundToInt()
-                                            if (cell == lastCell) return
-                                            lastCell = cell
-                                            val p = snapPitch(v.rows[v.rowAt(py)])
-                                            val ex = notes.indexOfFirst { abs(it[0] - st) < 1e-3f && it[2].toInt() == p }
-                                            if (ex < 0) { notes.add(floatArrayOf(st, v.grid, p.toFloat(), 100f, 100f, 0f, 0f, 64f, 64f)); sel.add(notes.size - 1); v.rev++ }
-                                        }
-                                        paintStep(down.position.x, down.position.y)
-                                        val r = track(id) { q -> paintStep(q.x, q.y) }
-                                        if (r == 1) pinch(v) else commit()
-                                    }
-                                    3 -> pinch(v)
+                                    if (r == 1) { notes.removeAt(ni); sel.clear(); pinch(v) } else commit()
                                 }
+                                noteTapTime[0] = Long.MIN_VALUE / 2
                             } else {
+                                val baseSel = if (MouseMods.shift) sel.toList() else emptyList()
                                 when (intent(down, slop, longMs, false)) {
-                                    1 -> { sel.clear(); ClipGrid.cursor = max(0f, v.snap(v.beatAt(down.position.x))).coerceIn(0f, len) }
+                                    1 -> { if (!MouseMods.shift) sel.clear(); ClipGrid.cursor = max(0f, v.snap(v.beatAt(down.position.x))).coerceIn(0f, len) }
                                     2 -> {
                                         val a = down.position
                                         val r = track(id) { q ->
-                                            val rc = Rect(min(a.x, q.x), min(a.y, q.y), max(a.x, q.x), max(a.y, q.y)); v.lasso = rc; sel.clear()
+                                            val rc = Rect(min(a.x, q.x), min(a.y, q.y), max(a.x, q.x), max(a.y, q.y)); v.lasso = rc
+                                            sel.clear(); sel.addAll(baseSel)
                                             for (k in notes.indices) { val n = notes[k]; val ri = v.rowOf[n[2].toInt()]; if (ri < 0) continue
                                                 val x0 = n[0] * v.bw - v.sx; val y0 = ri * v.rh - v.sy
-                                                if (x0 + n[1] * v.bw >= rc.left && x0 <= rc.right && y0 + v.rh >= rc.top && y0 <= rc.bottom) sel.add(k) }
+                                                if (x0 + n[1] * v.bw >= rc.left && x0 <= rc.right && y0 + v.rh >= rc.top && y0 <= rc.bottom && k !in sel) sel.add(k) }
                                         }
                                         v.lasso = null; if (r == 1) pinch(v)
                                     }
@@ -601,32 +614,43 @@ fun PianoRoll(ui: UiState, t: TrackUi, s: Int, readOnly: Boolean, modifier: Modi
                             }
                             return@awaitEachGesture
                         }
-                        // касание ноты
-                        if (v.mode == 0 || i !in sel) { sel.clear(); sel.add(i) }
-                        val idxs = if (v.mode == 1 && i in sel) sel.toList() else listOf(i)
-                        val origs = idxs.map { notes[it].copyOf() }; val n0 = notes[i].copyOf()
-                        val noteEndX = (n0[0] + n0[1]) * v.bw - v.sx
-                        val zone = (n0[1] * v.bw * 0.45f).coerceIn(10f * d, 20f * d)
-                        val resize = down.position.x > noteEndX - zone
-                        when (intent(down, slop, longMs, true)) {
-                            0 -> {
-                                if (v.mode == 0) { notes.removeAt(i); sel.clear(); commit() } else { if (i in sel) sel.remove(i) else sel.add(i) }
-                                while (true) { val e = awaitPointerEvent(); if (e.changes.all { it.changedToUp() || !it.pressed }) break }
-                            }
+                        // касание существующей ноты
+                        if (v.mode == 0 || isDbl) {
+                            notes.removeAt(i); sel.clear(); commit()
+                            noteTapTime[0] = Long.MIN_VALUE / 2
+                            return@awaitEachGesture
+                        }
+                        if (MouseMods.shift) {
+                            if (i in sel) sel.remove(i) else sel.add(i)
+                        } else if (i !in sel) {
+                            sel.clear(); sel.add(i)
+                        }
+                        if (MouseMods.ctrl && sel.isNotEmpty() && notes.size + sel.size <= 512) {
+                            val dupIdxs = ArrayList<Int>()
+                            for (si in sel) { notes.add(notes[si].copyOf()); dupIdxs.add(notes.size - 1) }
+                            sel.clear(); sel.addAll(dupIdxs)
+                        }
+                        val idxs = if (sel.isNotEmpty()) sel.toList() else listOf(i)
+                        val anchorIdx = if (MouseMods.ctrl && idxs.isNotEmpty()) idxs.last() else i
+                        val origs = idxs.map { notes[it].copyOf() }; val n0 = notes[anchorIdx].copyOf()
+                        val noteX = n0[0] * v.bw - v.sx; val noteW = n0[1] * v.bw
+                        val resize = down.position.x >= noteX + noteW - resizeZonePx(noteW, d)
+                        when (intent(down, slop, longMs, false)) {
                             2 -> {
                                 val r = track(id) { q ->
                                     val dxB = (q.x - down.position.x) / v.bw
                                     if (resize) {
                                         for ((k, ix) in idxs.withIndex()) {
                                             val o = origs[k]
-                                            val nl = if (MouseMods.shift) max(0.03125f, o[1] + dxB) else max(v.grid, v.snap(o[1] + dxB))
+                                            val nl = if (MouseMods.alt) max(0.03125f, o[1] + dxB) else max(v.grid, v.snap(o[1] + dxB))
                                             notes[ix] = noteWith(o, du = nl)
                                         }
-                                        lastLen = notes[i][1]
+                                        lastLen = notes[anchorIdx][1]; v.rev++
                                     } else {
-                                        var ds = if (MouseMods.shift) dxB else (v.snap(n0[0] + dxB) - n0[0]); val minS = origs.minOf { it[0] }; if (minS + ds < 0f) ds = -minS
+                                        var ds = if (MouseMods.alt) dxB else (v.snap(n0[0] + dxB) - n0[0]); val minS = origs.minOf { it[0] }; if (minS + ds < 0f) ds = -minS
                                         val dRows = Math.round((q.y - down.position.y) / v.rh)
                                         for ((k, ix) in idxs.withIndex()) { val o = origs[k]; notes[ix] = noteWith(o, st = o[0] + ds, pt = movePitch(o[2].toInt(), dRows, idxs.size == 1).toFloat()) }
+                                        v.rev++
                                     }
                                 }
                                 if (r == 1) { for ((k, ix) in idxs.withIndex()) notes[ix] = origs[k]; pinch(v) } else commit()
