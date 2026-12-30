@@ -79,7 +79,7 @@ struct ClipCfg {
     uint8_t actA = ACT_NONE, actB = ACT_NONE, chance = 100, repeats = 1, releaseAct = REL_NONE;
     uint8_t nTr = 0; float tr[64] = {};     // позиции транзиентов исходника (кадры), для режима Beats
     uint8_t nMk = 0; float mk[16][2] = {};   // Warp-маркеры: (доля клипа, доля исходника), по возрастанию
-    uint8_t beatsMode = 0;                     // Beats: 0 = →| (один проход с затуханием), 1 = ⇄ (пинг-понг хвоста)
+    uint8_t beatsMode = 1;                     // Beats: 0 = →| (один проход с затуханием), 1 = ⇄ (пинг-понг хвоста, как в Live)
     float beatsEnv = 100.f, proEnv = 50.f, formants = 100.f;   // Beats Envelope 0..100; Complex Pro: Envelope 0..100, Formants 0..100 %
     float lenBeats = 8.f, startBeat = 0.f, srcBpm = 120.f, gainDb = 0.f, transpose = 0.f, detune = 0.f;
     float loopEnd = 0.f;     // Loop End (доли клипа; 0 = до конца клипа): петля крутится в Loop Start .. Loop End внутри клипа

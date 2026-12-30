@@ -116,7 +116,7 @@ void Engine::renderAudio(int t, int n, float* L, float* Rr) {
                 else if (W.timer <= 0) warp::launch(W, S, wm, ideal, stp, false, false, gn, fx);
                 warp::render(W, S, stp, oL, oR, !rev && c->nTr > 0 && (wm == WM_COMPLEX || wm == WM_COMPLEXPRO)); W.timer--;
             }
-            if (mode == WM_COMPLEXPRO && R.fmtSlot >= 0) { float fl, fr; fmtPool[R.fmtSlot]->push(oL, oR, (float)pitch, c->formants * 0.01f, c->proEnv, fl, fr); oL = fl; oR = fr; }
+            if (mode == WM_COMPLEXPRO && R.fmtSlot >= 0 && std::fabs(pitch - 1.0) > 1e-4) { float fl, fr; fmtPool[R.fmtSlot]->push(oL, oR, (float)pitch, c->formants * 0.01f, c->proEnv, fl, fr); oL = fl; oR = fr; }
             R.clipBeat += bpb;
         }
         if (silentIntro) { oL = 0.f; oR = 0.f; }
