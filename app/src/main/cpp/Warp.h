@@ -169,7 +169,7 @@ inline void render(State& st, const Src& S, double step, float& oL, float& oR, b
         const double pn = v.p + step;
         if (guard && step > 0.0 && S.nTr > 0 && v.rel == 0 && v.age >= v.R) {   // пересечение транзиента: ближайший tr > p
             const float* e = S.tr + S.nTr; const float* it = std::upper_bound(S.tr, e, (float)v.p);
-            if (it != e && (double)*it <= pn && std::fabs((double)*it - v.ign) > 2.0 && *it >= (float)(S.rs - 2.0) && *it < (float)(S.rs + S.rl)) { v.rel = 192; v.relN = 192; st.timer = std::min(st.timer, 48); }
+            if (it != e && (double)*it <= pn && std::fabs((double)*it - v.ign) > 2.0 && *it >= (float)(S.rs - 2.0) && *it < (float)(S.rs + S.rl)) { v.rel = 96; v.relN = 96; }
         }
         v.p = pn; if (++v.age >= v.R + v.flat + v.F) v.on = false;
     }
@@ -214,9 +214,8 @@ inline void beatsRender(State& st, const Src& S, double ideal, double step, bool
         } else if (loopMode == 1) {
             if (v.p >= end) { v.p = v.a + std::fmod(v.p - v.a, std::max(1.0, end - v.a)); v.fin = v.finN = 32; }
         } else {
-            const double tailA = std::min(end - 32.0, v.a + std::min(len * 0.35, 1920.0));
-            if (v.dir > 0 && v.p >= end) { v.dir = -1; v.p = std::max(tailA, 2.0 * end - v.p); v.fin = v.finN = 48; }
-            else if (v.dir < 0 && v.p <= tailA) { v.dir = 1; v.p = 2.0 * tailA - v.p; v.fin = v.finN = 48; }
+            if (v.dir > 0 && v.p >= end) { v.dir = -1; v.p = 2.0 * end - v.p; }
+            else if (v.dir < 0 && v.p <= v.a) { v.dir = 1; v.p = 2.0 * v.a - v.p; }
         }
         if (v.fin > 0) { w *= rise(1.f - (float)v.fin / (float)v.finN); v.fin--; }
         if (v.rel > 0) { w *= rise((float)v.rel / (float)v.relN); if (--v.rel == 0) { v.on = false; continue; } }
