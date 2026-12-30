@@ -72,7 +72,7 @@ fun Root(ui: UiState) {
     var skip = false
     while (true) {
         val open = ui.hudOpen || ui.hud.full
-        kotlinx.coroutines.delay(33)
+        androidx.compose.runtime.withFrameNanos { }
         skip = !skip
         ui.poll(); ui.arrPollEvents(); ui.treePoll()
         if (open && skip) { ui.hud.selId = ui.selTrack; ui.hud.update() }
