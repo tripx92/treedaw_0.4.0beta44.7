@@ -536,7 +536,6 @@ fun PianoRoll(ui: UiState, t: TrackUi, s: Int, readOnly: Boolean, modifier: Modi
             Canvas(Modifier.weight(1f).fillMaxHeight().onSizeChanged { v.w = it.width.toFloat(); v.h = it.height.toFloat(); v.clamp() }
                 .mouseButtons(
                     onSecondary = { o -> if (!readOnly) { val i = hit(o.x, o.y); if (i >= 0) { notes.removeAt(i); sel.clear(); commit() } } },
-                    onSecondaryDrag = { o -> if (!readOnly) { val i = hit(o.x, o.y); if (i >= 0) { notes.removeAt(i); sel.clear(); commit() } } },
                     onMiddleDrag = { d -> v.sx -= d.x; v.sy -= d.y; v.clamp() },
                     onWheelX = { dx, _ -> v.sx += dx * v.bw * 1.5f; v.clamp(); true },
                     onWheel = { dy, pos ->

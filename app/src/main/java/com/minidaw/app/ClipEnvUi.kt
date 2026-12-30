@@ -200,7 +200,6 @@ fun ClipEnvEditor(ui: UiState, t: TrackUi, s: Int, clip: ClipUi) {
                 .onSizeChanged { cw = max(1, it.width).toFloat(); chh = max(1, it.height).toFloat() }
                 .mouseButtons(
                     onSecondary = { p -> val i = nearPt(p, 24f); if (i >= 0 && lane.pts.size > 1) { lane.pts.removeAt(i); selPts.clear(); ui.pushEnv(t, s) } },
-                    onSecondaryDrag = { p -> val i = nearPt(p, 20f); if (i >= 0 && lane.pts.size > 1) { lane.pts.removeAt(i); selPts.clear(); ui.pushEnv(t, s) } },
                     hover = { p, _ -> val hp = nearPt(p, 20f); hoverPt = hp; hoverSeg = if (hp < 0) segAt(p, 16f) else -1
                         when { hp >= 0 -> Cursors.hand; hoverSeg >= 0 -> Cursors.resizeV; else -> null } },
                     onWheel = { dy, p ->
