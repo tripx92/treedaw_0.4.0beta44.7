@@ -27,7 +27,7 @@ import androidx.compose.ui.window.rememberWindowState
 fun main() {
     val isWin = System.getProperty("os.name").lowercase().contains("win")
     System.setProperty("skiko.renderApi", if (isWin) "DIRECT3D" else "OPENGL")
-    System.setProperty("skiko.vsync.enabled", if (isWin) "false" else "true")
+    System.setProperty("skiko.vsync.enabled", "true")
     Cursors.resizeH = androidx.compose.ui.input.pointer.PointerIcon(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.E_RESIZE_CURSOR))
 
     installVideoFrameDecoder()
