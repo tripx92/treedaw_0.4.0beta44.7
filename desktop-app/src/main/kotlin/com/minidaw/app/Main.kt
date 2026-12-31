@@ -32,7 +32,8 @@ fun main() {
         System.setProperty("sun.java2d.opengl", "false")
     }
     System.setProperty("skiko.renderApi", when { isWin -> "DIRECT3D"; isWsl -> "SOFTWARE"; else -> "OPENGL" })
-    System.setProperty("skiko.vsync.enabled", if (isWin) "false" else "true")
+    // VSync включён и на Windows: без него Skiko ограничивает кадры таймером (Thread.sleep ~15.6 мс на Windows) - плейхед рывками. Выключить: -Dtreedaw.vsync=false
+    System.setProperty("skiko.vsync.enabled", if (System.getProperty("treedaw.vsync") == "false") "false" else "true")
     Cursors.resizeH = androidx.compose.ui.input.pointer.PointerIcon(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.E_RESIZE_CURSOR))
 
     installVideoFrameDecoder()
