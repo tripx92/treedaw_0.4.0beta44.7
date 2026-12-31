@@ -24,6 +24,7 @@ object Intent { const val FLAG_GRANT_READ_URI_PERMISSION = 1; const val FLAG_GRA
 /** SharedPreferences в ~/.treedaw/prefs/<name>.properties. */
 class SharedPreferences(private val file: File) {
     private val p = Properties().also { if (file.isFile) runCatching { file.inputStream().use { s -> it.load(s) } } }
+    val all: Map<String, Any?> get() = p.entries.associate { e -> val vs = e.value.toString(); e.key.toString() to (vs.toIntOrNull() ?: vs) }
     fun contains(k: String) = p.containsKey(k)
     fun getString(k: String, d: String?): String? = p.getProperty(k, d)
     fun getInt(k: String, d: Int): Int = p.getProperty(k)?.toIntOrNull() ?: d
