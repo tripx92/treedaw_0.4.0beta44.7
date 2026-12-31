@@ -230,7 +230,7 @@ void Engine::applyCmd(const Cmd& c) {
                     break;
                 }
                 case 24: k.beatsEnv = clampf(f, 0.f, 100.f); break;
-                case 25: k.beatsMode = (uint8_t)(f > 0.5f ? 1 : 0); break;
+                case 25: k.beatsMode = (uint8_t)std::max(0, std::min(2, (int)std::lround(f))); break;   // 0 = →| , 1 = → (Loop Forward), 2 = ⇄ (Ping-Pong)
                 case 26: k.formants = clampf(f, 0.f, 100.f); break;
                 case 27: k.proEnv = clampf(f, 0.f, 100.f); break;
             }

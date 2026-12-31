@@ -15,7 +15,7 @@ enum { M_OFF = 0, M_REPITCH = 1, M_BEATS = 2, M_TONES = 3, M_TEXTURE = 4, M_COMP
 struct Src { const float* l; const float* r; int frames; bool mono; double rs, rl; const float* tr = nullptr; int nTr = 0; };   // tr: позиции транзиентов (кадры исходника, по возрастанию)   // rs, rl: петля клипа в кадрах исходника
 
 struct Voice { double p = 0; int age = 0, R = 0, flat = 0, F = 1, rel = 0, relN = 1; bool on = false; double ign = -1e30; };   // ign: транзиент, ради которого голос запущен (не гасится при его пересечении)
-struct BVoice { double p = 0, a = 0, b = 0; int dir = 1, rel = 0, relN = 1, fin = 0, finN = 1; bool on = false; };   // голос слайса режима Beats
+struct BVoice { double p = 0, a = 0, b = 0; int dir = 1, rel = 0, relN = 1, fin = 0, finN = 1; float g = 1.f; bool on = false; };   // голос слайса режима Beats
 struct State {
     Voice v[4]; int timer = 0, prevFall = 0, prevInterval = 0; double prevP = 0; bool havePrev = false;
     double lastIdeal = 0; bool haveIdeal = false; int trIdx = 0; float tonesT = 0.f; BVoice bv[2]; int bIdx = -1; struct Rand { uint32_t s = 22222u; float uni() { s = s * 1664525u + 1013904223u; return (s >> 8) / 16777216.f; } } rnd;
@@ -60,7 +60,7 @@ inline double findBest(const Src& S, double target, double refPos, double step, 
     for (int m = 0; m <= 2 * M; m++) {
         float c = 0.f; const float* x = xs + m;
         for (int k = 0; k < nr; k++) c += ref[k] * x[k];
-        double sc = (double)c / std::sqrt(e);
+        double sc = (double)c / std::sqrt(e) - 0.04 * (double)std::abs(m - M) / (double)M;   // лёгкий штраф за удаление от цели: у периодического сигнала все кратные периоду стыки равны, без штрафа выбор дрейфует и высота плывёт
         if (sc > best) { best = sc; bm = m - M; }
         if (m < 2 * M) e += (double)xs[m + nr] * xs[m + nr] - (double)xs[m] * xs[m];   // скользящая энергия окна
         if (e < 1e-9) e = 1e-9;
@@ -122,12 +122,21 @@ inline Voice* freeVoice(State& st) {
     Voice* o = &st.v[0]; for (auto& v : st.v) if (v.age > o->age) o = &v; return o;
 }
 
+/** Соседние транзиенты вокруг pos внутри петли клипа: prevT = последний tr <= pos, nextT = первый tr > pos (если нет - -1e30 / +1e30). */
+inline void nearTr(const Src& S, double pos, double& prevT, double& nextT) {
+    prevT = -1e30; nextT = 1e30; if (S.nTr <= 0 || !S.tr) return;
+    const float* e = S.tr + S.nTr; const float* lo = std::lower_bound(S.tr, e, (float)(S.rs - 2.0)); const float* hi = std::lower_bound(S.tr, e, (float)(S.rs + S.rl));
+    const float* it = std::upper_bound(lo, hi, (float)pos);
+    if (it != lo) prevT = (double)*(it - 1);
+    if (it != hi) nextT = (double)*it;
+}
+
 /** Запуск голоса. attack: жёсткое начало на транзиенте (быстрый подъём 1 мс, остальные голоса гасятся комплементарно). first: начало петли/клипа без подъёма. */
 inline void launch(State& st, const Src& S, int mode, double ideal, double step, bool attack, bool first, float grainNorm = 0.5f, float fluxNorm = 0.5f) {
     int F = 512, range = 256; double p = ideal; bool corr = true;
     switch (mode) {
         case M_BEATS: F = 512; range = 256; break;
-        case M_COMPLEX: case M_PRO: F = 1024; range = 512; break;
+        case M_COMPLEX: case M_PRO: F = 1536; range = 640; break;
         case M_TEXTURE: F = (int)(512.f + std::max(0.f, std::min(1.f, grainNorm)) * 3584.f); corr = false; break;
         case M_TONES: {
             float baseF = 512.f + std::max(0.f, std::min(1.f, grainNorm)) * 1536.f;
@@ -149,6 +158,21 @@ inline void launch(State& st, const Src& S, int mode, double ideal, double step,
     if (!(first || attack)) {
         if (mode == M_TEXTURE) p = ideal + (st.rnd.uni() - 0.5) * (0.05 + 1.35 * (double)std::max(0.f, std::min(1.f, fluxNorm))) * (double)F;
         else if (st.havePrev && corr) p = findBest(S, ideal, st.prevP + step * (double)st.prevInterval, step, std::max(R, 64), range);
+    }
+    if (!first && !attack && step > 0.0 && S.nTr > 0 && mode != M_TEXTURE) {
+        // 1) findBest не имеет права перепрыгнуть транзиент: p остаётся в том же межударном сегменте, что и ideal (иначе двоение атаки или провал в тишину)
+        double pT, nT; nearTr(S, ideal, pT, nT);
+        const double lo = std::min(ideal, pT + 8.0), hi = std::max(ideal, nT - 16.0);
+        p = std::max(lo, std::min(hi, p));
+        // 2) голос не доходит до следующего транзиента: его окно сжимается так, чтобы спад закончился до атаки. Так на замедлении после
+        //    "гашения" не остаётся дыр: следующие голоса (каждый со своей корреляционной стыковкой) продолжают звучать, пока ideal не дойдёт до атаки.
+        double pT2, nT2; nearTr(S, p, pT2, nT2);
+        if (nT2 < 1e29) {
+            const int avail = (int)((nT2 - p) / step) - 8;
+            if (avail < R + flat + F) {
+                F = std::min(F, std::max(48, avail / 3)); flat = std::max(0, avail - R - F);   // R = спад предыдущего голоса остаётся (сумма окон = 1)
+            }
+        }
     }
     if (attack) for (auto& v : st.v) if (v.on) { if (R == 0) v.on = false; else { v.rel = R; v.relN = R; } }   // старые голоса гаснут комплементарно подъёму нового (сумма = 1)
     Voice* v = freeVoice(st); *v = Voice(); v->on = true; v->p = p; if (attack) v->ign = ideal; v->R = R; v->flat = flat; v->F = F;
@@ -205,21 +229,38 @@ inline void beatsRender(State& st, const Src& S, double ideal, double step, bool
         const double len = std::max(1.0, v.b - v.a);
         const double D = std::max(std::min(len, 64.0), len * (double)std::max(0.02f, std::min(1.f, env)));
         const bool full = env >= 0.999f;
-        const double end = v.a + D + (full ? 32.0 : 0.0);   // Envelope 100: слайс звучит целиком, 32 кадра затухания уже за границей (стык с равным темпом неотличим от Off)
+        const double end = v.a + D + (loopMode != 0 ? -(full ? 48.0 : 0.0) : (full ? 32.0 : 0.0));   // →|, Envelope 100: слайс звучит целиком, 32 кадра затухания за границей (стык с равным темпом неотличим от Off); в петле конец отодвинут на 1 мс назад от следующей атаки (иначе её первые кадры попадают в каждый круг)
         float w = 1.f;
+        // петля и пинг-понг работают на хвосте слайса: нижняя граница не раньше ~32 мс после атаки, иначе удар повторялся бы
+        const double guardB = v.a + std::min(0.5 * (end - v.a), 1536.0);   // после атаки (~32 мс)
+        const double lowB = std::max(guardB, end - std::max(512.0, std::min(6000.0, 0.5 * (end - guardB))));   // петля = хвост слайса (до 125 мс): держим затухающий конец, а не проигрываем тело удара заново
+        const bool nearNext = (v.b - ideal) <= 64.0 + 2.0 * std::fabs(step);   // следующая атака вот-вот наступит (равный темп): голос идёт дальше без петли, стык слайсов бесшовный
         if (loopMode == 0) {
             const double fl = full ? 32.0 : std::max(48.0, D * 0.35);
             if (v.p >= end) { v.on = false; continue; }
             if (v.p > end - fl) w = 1.f - rise((float)((v.p - (end - fl)) / fl));
         } else if (loopMode == 1) {
-            if (v.p >= end) { v.p = v.a + std::fmod(v.p - v.a, std::max(1.0, end - v.a)); v.fin = v.finN = 32; }
+            if (nearNext) { /* без петли */ }
+            else if (v.p >= end && end - lowB > 192.0 && v.rel == 0) {   // Loop Forward: возврат в тело слайса с подбором стыка по корреляции и кроссфейдом двух голосов
+                BVoice* nv = nullptr; for (auto& o : st.bv) if (!o.on) { nv = &o; break; }
+                if (nv) {
+                    const double over = v.p - end, tgt = lowB + over;
+                    double best = findBest(S, tgt, v.p, 1.0, 192, 96); best = std::max(lowB - 32.0, std::min(end - 96.0, best));
+                    auto lvl = [&](double pos) { double e = 1e-9; for (int k = 0; k < 192; k += 2) { const float x = midAt(S, pos + (double)k); e += (double)x * x; } return std::sqrt(e); };
+                    const float gm = (float)std::max(0.5, std::min(1.5, lvl(v.p - 192.0) / lvl(best)));   // уровень на стыке равен: без всплеска громкости при возврате в тело слайса (затухание продолжается)
+                    *nv = BVoice(); nv->on = true; nv->p = best; nv->a = v.a; nv->b = v.b; nv->dir = 1; nv->fin = nv->finN = 192; nv->g = std::max(0.35f, std::min(1.2f, v.g * gm));
+                    v.rel = v.relN = 192;
+                } else v.p = lowB + std::fmod(v.p - lowB, std::max(1.0, end - lowB));
+            } else if (v.p >= end && v.rel == 0) v.p = v.a + std::fmod(v.p - v.a, std::max(1.0, end - v.a));
         } else {
-            if (v.dir > 0 && v.p >= end) { v.dir = -1; v.p = 2.0 * end - v.p; }
-            else if (v.dir < 0 && v.p <= v.a) { v.dir = 1; v.p = 2.0 * v.a - v.p; }
+            if (nearNext && v.dir > 0) { /* без разворота */ }
+            else if (v.dir > 0 && v.p >= end) { v.dir = -1; v.p = 2.0 * end - v.p; }
+            else if (v.dir < 0 && v.p <= lowB) { v.dir = 1; v.p = 2.0 * lowB - v.p; }   // разворот не доходит до атаки: удар не двоится
         }
+        w *= v.g;
         if (v.fin > 0) { w *= rise(1.f - (float)v.fin / (float)v.finN); v.fin--; }
         if (v.rel > 0) { w *= rise((float)v.rel / (float)v.relN); if (--v.rel == 0) { v.on = false; continue; } }
-        const double q = (full && loopMode == 0 && v.p > v.a + D) ? 2.0 * (v.a + D) - v.p : v.p;   // за границей слайса читаем зеркально: нет утечки следующей атаки
+        const double q = (full && loopMode == 0 && v.p > v.a + D) ? 2.0 * (v.a + D) - v.p : ((v.rel > 0 && v.dir > 0 && v.p > end) ? 2.0 * end - v.p : v.p);   // затухающий голос за границей слайса читает зеркально   // за границей слайса читаем зеркально: нет утечки следующей атаки
         oL += w * hermiteAt(S.l, S, q); oR += w * (S.mono ? 0.f : hermiteAt(S.r, S, q));
         v.p += v.dir * std::fabs(step);
     }

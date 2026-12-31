@@ -12,7 +12,7 @@ constexpr int BAR16 = 16;   // длина клипа в долях (4 такта
 
 inline int beatFrames(double beats) { return (int)std::lround(beats * SR * 60.0 / DEMO_BPM); }
 
-struct N { V d; void add(float st, float len, int p, int vel) { d.insert(d.end(), {st, len, (float)p, (float)vel}); } };
+struct N { V d; void add(float st, float len, int p, int vel) { d.push_back(st); d.push_back(len); d.push_back((float)p); d.push_back((float)vel); } };
 
 // F minor, взрослая гармония: Fm9 - Dbmaj9 - Bbm9 - C7b9 (i - VI - iv - V7b9), 5-голосные аккорды
 constexpr int ROOT[4] = {41, 37, 34, 36};                                                                   // F2 Db2 Bb1 C2 (бас)

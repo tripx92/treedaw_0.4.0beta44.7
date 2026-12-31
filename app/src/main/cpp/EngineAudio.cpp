@@ -105,7 +105,7 @@ void Engine::renderAudio(int t, int n, float* L, float* Rr) {
             } else {
                 const int wm = (mode == WM_BEATS) ? (int)WM_COMPLEX : mode;   // без транзиентов Beats работает как Complex
                 bool atk = false; double atkPos = 0;
-                if ((mode == WM_BEATS || mode == WM_COMPLEX || mode == WM_COMPLEXPRO) && !rev && c->nTr) {
+                if ((mode == WM_BEATS || mode == WM_TONES || mode == WM_COMPLEX || mode == WM_COMPLEXPRO) && !rev && c->nTr) {
                     while (W.trIdx < c->nTr && c->tr[W.trIdx] <= W.lastIdeal) W.trIdx++;
                     if (W.trIdx < c->nTr && c->tr[W.trIdx] <= ideal) { atkPos = c->tr[W.trIdx++]; atk = atkPos >= rs - 2.0 && atkPos < rs + rl; }
                 }
