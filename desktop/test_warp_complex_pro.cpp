@@ -60,7 +60,7 @@ int main() {
     // параметры клипа читаются
     { auto e = std::make_unique<Engine>(); std::vector<float> b(1024); e->cmd(OP_TRK_CREATE, 10, TT_AUDIO, -1, 0, 0); e->process(b.data(), 512, nullptr, 0);
       e->setClipAudio(10, 0, c.data(), 96000, 2, 48000, 1.f); e->process(b.data(), 512, nullptr, 0);
-      float i[32] = {}; e->getClipInfo(10, 0, i); CK(i[26] == 100.f && i[27] == 0.f && i[28] == 100.f && i[29] == 50.f, "defaults: Beats env 100, →|, Formants 100, Pro env 50");
+      float i[32] = {}; e->getClipInfo(10, 0, i); CK(i[26] == 100.f && i[27] == 1.f && i[28] == 100.f && i[29] == 50.f, "defaults: Beats env 100, → (Loop Forward), Formants 100, Pro env 50");
       e->cmd(OP_CLIP_SET, 10, 0, 24, 30.f, 0); e->cmd(OP_CLIP_SET, 10, 0, 25, 1.f, 0); e->cmd(OP_CLIP_SET, 10, 0, 26, 250.f, 0); e->cmd(OP_CLIP_SET, 10, 0, 27, 20.f, 0); e->cmd(OP_CLIP_SET, 10, 0, 4, 9.f, 0); e->process(b.data(), 512, nullptr, 0);
       e->getClipInfo(10, 0, i); CK(i[26] == 30.f && i[27] == 1.f && i[28] == 100.f && i[29] == 20.f && i[8] == 6.f, "params stored and clamped (Formants 250 -> 100, warp 9 -> 6)"); }
     printf(fails ? "FAILED\n" : "ALL OK\n"); return fails;
