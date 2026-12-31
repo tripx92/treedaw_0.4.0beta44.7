@@ -119,8 +119,15 @@ object Similarity {
 
 /** ≈: проанализировать аудиофайлы только текущей папки и показать % сходства с файлом [ref]. */
 fun UiState.browserSimilar(ref: Entry) {
-    val b = browser; val files = b.entries.filter { !it.isDir && it.name.substringAfterLast('.', "").lowercase().let { x -> x != "mid" && x != "midi" } }.toList()
-    if (files.none { it.docId == ref.docId }) return
+    val b = browser
+    val pool = LinkedHashMap<String, Entry>()
+    for (e in b.entries) if (!e.isDir) pool[e.docId] = e
+    for (kids in LiveBrowserState.expanded.values) for (e in kids) if (!e.isDir) pool[e.docId] = e
+    for (e in b.picked) if (!e.isDir) pool[e.docId] = e
+    for (e in b.project) if (!e.isDir) pool[e.docId] = e
+    pool[ref.docId] = ref
+    val files = pool.values.filter { it.name.substringAfterLast('.', "").lowercase().let { x -> x != "mid" && x != "midi" && !isVideoFileName(it.name) } }.toList()
+    if (files.isEmpty()) return
     b.simBusy = true; b.simRef = ref.docId; b.simScore.clear()
     scope.launch(Dispatchers.Default) {
         val idx = Similarity.index(ctx, files)

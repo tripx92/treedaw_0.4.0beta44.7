@@ -171,10 +171,30 @@ fun TrackHeader(ui: UiState, t: TrackUi) {
     var menu by remember { mutableStateOf(false) }
     val sel = ui.selTrack == t.id
     val depth = if (t.parent >= 0) 1 else 0
+    var dragAcc by remember(t.id) { mutableFloatStateOf(0f) }
     Box(
         Modifier.fillMaxWidth().height(28.dp).padding(bottom = 1.dp).background(t.colorC)
             .then(if (sel) Modifier.border(1.dp, Color.White) else Modifier)
             .mouseButtons(onSecondary = { ui.selTrack = t.id; menu = true }, hover = { _, _ -> Cursors.hand })
+            .pointerInput(t.id) {
+                var acc = 0f
+                val stepPx = 56.dp.toPx()
+                detectHorizontalDragGestures(
+                    onDragStart = { acc = 0f; ui.selTrack = t.id },
+                    onDragEnd = { dragAcc = 0f },
+                    onDragCancel = { dragAcc = 0f }
+                ) { ch, dx ->
+                    ch.consume(); acc += dx; dragAcc = acc
+                    val curIdx = ui.tracks.indexOf(t)
+                    if (curIdx >= 0) {
+                        if (acc > stepPx && curIdx + 1 < ui.tracks.size) {
+                            ui.tracks.removeAt(curIdx); ui.tracks.add(curIdx + 1, t); acc -= stepPx; dragAcc = acc
+                        } else if (acc < -stepPx && curIdx - 1 >= 0) {
+                            ui.tracks.removeAt(curIdx); ui.tracks.add(curIdx - 1, t); acc += stepPx; dragAcc = acc
+                        }
+                    }
+                }
+            }
             .pointerInput(t.id) { detectTapGestures(onTap = { ui.selTrack = t.id }, onDoubleTap = { ui.selTrack = t.id; LiveUi.openDetail(1) }, onLongPress = { ui.selTrack = t.id; menu = true }) }
             .padding(horizontal = 3.dp), contentAlignment = Alignment.CenterStart
     ) {
@@ -185,7 +205,20 @@ fun TrackHeader(ui: UiState, t: TrackUi) {
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             val item: @Composable (String, () -> Unit) -> Unit = { label, f -> DropdownMenuItem(text = { Text(label, fontSize = 12.sp) }, onClick = { menu = false; f() }) }
             item("Rename") { ui.dialog = "rename" }
-            item("Next colour") { t.color = t.color + 1 }
+            Column(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Colour", fontSize = 10.sp, color = Pal.dim)
+                for (row in 0 until 2) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        for (col in 0 until 5) {
+                            val ci = row * 5 + col
+                            val active = (t.color % Pal.trackColors.size) == ci
+                            Box(Modifier.size(20.dp).background(Pal.trackColor(ci), RoundedCornerShape(3.dp))
+                                .then(if (active) Modifier.border(1.5.dp, Color.White, RoundedCornerShape(3.dp)) else Modifier)
+                                .clickable { t.color = ci; menu = false })
+                        }
+                    }
+                }
+            }
             item("Show details") { ui.showDetail = true; ui.detailTab = 1 }
             if (!t.isGroup) item("Group into new group") { ui.groupNew(t) }
             ui.tracks.filter { it.isGroup && it.id != t.id && it.id != t.parent }.forEach { g -> item("Move to ${g.name}") { ui.groupInto(t, g) } }

@@ -701,58 +701,94 @@ fun UiState.arrTrimRange(tid: Int, s0: Float, s1: Float) {
     arr.places.addAll(add)
 }
 
-fun UiState.arrConsolidate(t: TrackUi, p: Place? = null) {
+fun UiState.arrDuplicatePlace(p: Place) {
+    val tg = if (p in arr.multi && arr.multi.size > 1) arr.multi.filter { it.track == p.track }.sortedBy { it.start } else listOf(p)
+    val s0 = tg.minOf { it.start }; val s1 = tg.maxOf { it.start + it.len }
+    val span = (s1 - s0).coerceAtLeast(0.0625f)
+    arrTrimRange(p.track, s1, s1 + span)
+    arr.multi.clear()
+    for (b in tg) {
+        val np = Place(b.track, b.scene, b.start + span, b.len).also {
+            it.off = b.off; it.fade = b.fade; it.fadeIn = b.fadeIn; it.fadeOut = b.fadeOut; it.color = b.color; it.muted = b.muted
+        }
+        arr.places.add(np); arr.multi.add(np); arr.selPlace = np
+    }
+    arrPush()
+}
+
+fun UiState.arrBounceTrack(t: TrackUi, p: Place? = null) {
+    if (busy || t.isGroup) return
+    val trackPlaces = arr.places.filter { it.track == t.id && !it.muted }
+    val multiOnTrack = if (p != null && p in arr.multi && arr.multi.size > 1) arr.multi.filter { it.track == t.id } else emptyList()
     val hasRange = arr.selEnd - arr.selStart > 0.25f
-    val s0 = if (hasRange) arr.selStart else (p?.start ?: return)
-    val s1 = if (hasRange) arr.selEnd else (p!!.start + p.len)
+    val s0 = when { multiOnTrack.isNotEmpty() -> multiOnTrack.minOf { it.start }; hasRange -> arr.selStart; trackPlaces.isNotEmpty() -> trackPlaces.minOf { it.start }; p != null -> p.start; else -> 0f }
+    val s1 = when { multiOnTrack.isNotEmpty() -> multiOnTrack.maxOf { it.start + it.len }; hasRange -> arr.selEnd; trackPlaces.isNotEmpty() -> trackPlaces.maxOf { it.start + it.len }; p != null -> p.start + p.len; else -> 4f }
+    val span = (s1 - s0).coerceAtLeast(0.25f)
+    if (playing) stop(); busy = true
+    scope.launch {
+        val dst = addTrack(0, t.parent) ?: run { busy = false; return@launch }
+        val idx = tracks.indexOf(t); tracks.remove(dst); tracks.add(minOf(tracks.size, idx + 1), dst)
+        dst.name = t.name + " (bounce)"; dst.color = t.color
+        for ((param, ci) in arrayOf(Native.T_VOL to 3, Native.T_PAN to 4, Native.T_SENDA to 5, Native.T_SENDB to 6, Native.T_XF to 9)) setTrack(dst, param, t.cfg[ci])
+        arrPush(); kotlinx.coroutines.delay(120)
+        Native.setArrExportStart(s0.toDouble())
+        val r = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Native.bounce2(1, t.id, -2, span.toDouble(), 0.25, true, dst.id, 0, false) } } catch (_: Throwable) { -9 }
+        if (r < 0) { deleteTrack(dst); message = L("Bounce Track не удался ($r)", "Bounce Track failed ($r)"); busy = false; return@launch }
+        kotlinx.coroutines.delay(120); refreshClips()
+        repeat(10) { if (dst.clips[0].type != 1) { kotlinx.coroutines.delay(80); refreshClips() } }
+        dst.clips[0].name = t.name + " [Bounce]"; setClip(dst, 0, Native.C_START, 0f)
+        val np = Place(dst.id, 0, s0, span)
+        arr.places.add(np); arr.selPlace = np; selTrack = dst.id; selScene = 0; arrPush()
+        message = L("Дорожка сведена с FX → «${dst.name}»", "Track bounced with FX → “${dst.name}”")
+        busy = false
+    }
+}
+
+fun UiState.arrConsolidate(t: TrackUi, p: Place? = null) {
+    val multiOnTrack = if (p != null && p in arr.multi && arr.multi.size > 1) arr.multi.filter { it.track == t.id } else emptyList()
+    val hasRange = arr.selEnd - arr.selStart > 0.25f
+    val s0 = when { multiOnTrack.isNotEmpty() -> multiOnTrack.minOf { it.start }; hasRange -> arr.selStart; p != null -> p.start; else -> return }
+    val s1 = when { multiOnTrack.isNotEmpty() -> multiOnTrack.maxOf { it.start + it.len }; hasRange -> arr.selEnd; p != null -> p.start + p.len; else -> return }
     val span = (s1 - s0).coerceAtLeast(0.25f)
     val free = t.clips.indexOfFirst { it.empty }
     if (free < 0) { message = L("Нет свободного слота сцены на дорожке", "No free scene slot on track"); return }
-    val srcClip = p?.let { t.clips.getOrNull(it.scene) }
+    val covering = arr.places.filter { it.track == t.id && !it.muted && it.start < s1 - 1e-3f && it.start + it.len > s0 + 1e-3f }
+    val srcClip = p?.let { t.clips.getOrNull(it.scene) } ?: covering.firstOrNull()?.let { t.clips.getOrNull(it.scene) }
     val isMidi = (srcClip?.type == 2) || (srcClip == null && t.type == 1)
     if (isMidi) {
-        // Собираем все MIDI-ноты из блоков этой дорожки в диапазоне s0..s1
         val merged = ArrayList<Float>()
-        val covering = arr.places.filter { it.track == t.id && !it.muted && it.start < s1 && it.start + it.len > s0 }
+        val raw = FloatArray(512 * 4)
         for (b in covering) {
-            val c = t.clips.getOrNull(b.scene) ?: continue
-            val raw = FloatArray(maxOf(1, c.notes * 4))
+            if (t.clips.getOrNull(b.scene) == null) continue
             val cnt = Native.getNotes(t.id, b.scene, raw)
             for (k in 0 until cnt) {
-                val ns = b.start + raw[k * 4] - b.off
-                val nl = raw[k * 4 + 1]
-                if (ns + nl > s0 && ns < s1) {
-                    val cs = maxOf(s0, ns) - s0
-                    val ce = minOf(s1, ns + nl) - s0
-                    if (ce - cs > 0.01f) {
-                        merged.add(cs); merged.add(ce - cs); merged.add(raw[k * 4 + 2]); merged.add(raw[k * 4 + 3])
-                    }
+                val ns = b.start + raw[k * 4] - b.off; val nl = raw[k * 4 + 1]
+                if (ns + nl > s0 + 1e-3f && ns < s1 - 1e-3f) {
+                    val cs = maxOf(s0, ns) - s0; val ce = minOf(s1, ns + nl) - s0
+                    if (ce - cs > 0.01f) { merged.add(cs); merged.add(ce - cs); merged.add(raw[k * 4 + 2]); merged.add(raw[k * 4 + 3]) }
                 }
             }
         }
         Native.setClipNotes(t.id, free, merged.toFloatArray(), merged.size / 4, span)
         t.clips[free].name = (srcClip?.name?.ifEmpty { "MIDI" } ?: t.name.ifEmpty { "MIDI" }) + " [Cons]"
-        arr.places.removeAll { it.track == t.id && it.start >= s0 - 0.01f && it.start + it.len <= s1 + 0.01f }
+        arrTrimRange(t.id, s0, s1); arr.multi.clear()
         val np = Place(t.id, free, s0, span)
-        arr.places.add(np); arr.selPlace = np; arrPush()
+        arr.places.add(np); arr.selPlace = np; arr.multi.add(np); arr.selStart = s0; arr.selEnd = s1; arrPush()
         message = L("Клипы объединены (Consolidate)", "Clips consolidated")
     } else {
-        if (busy) return
-        busy = true
+        if (busy) return; busy = true
         scope.launch {
+            arrPush(); kotlinx.coroutines.delay(60)
             Native.setArrExportStart(s0.toDouble())
-            val r = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                Native.bounce2(1, t.id, -2, span.toDouble(), 0.0, true, t.id, free, false)
-            } } catch (_: Throwable) { -9 }
+            val r = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Native.bounce2(1, t.id, -2, span.toDouble(), 0.0, false, t.id, free, false) } } catch (_: Throwable) { -9 }
             if (r < 0) { message = L("Consolidate не удался ($r)", "Consolidate failed ($r)"); busy = false; return@launch }
-            kotlinx.coroutines.delay(80); refreshClips()
-            repeat(10) { if (t.clips[free].type != 1) { kotlinx.coroutines.delay(60); refreshClips() } }
+            kotlinx.coroutines.delay(100); refreshClips()
+            repeat(10) { if (t.clips[free].type != 1) { kotlinx.coroutines.delay(70); refreshClips() } }
             t.clips[free].name = (srcClip?.name?.ifEmpty { "Audio" } ?: t.name.ifEmpty { "Audio" }) + " [Cons]"
-            arrTrimRange(t.id, s0, s1)
+            arrTrimRange(t.id, s0, s1); arr.multi.clear()
             val np = Place(t.id, free, s0, span)
-            arr.places.add(np); arr.selPlace = np; arrPush()
-            message = L("Клип консолидирован", "Clip consolidated")
-            busy = false
+            arr.places.add(np); arr.selPlace = np; arr.multi.add(np); arr.selStart = s0; arr.selEnd = s1; arrPush()
+            message = L("Клипы объединены (Consolidate)", "Clips consolidated"); busy = false
         }
     }
 }

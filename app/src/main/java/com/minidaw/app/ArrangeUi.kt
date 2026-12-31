@@ -1043,7 +1043,7 @@ private fun PlaceBlock(ui: UiState, t: TrackUi, p: Place, dens: androidx.compose
                 val R0 = a.places.firstOrNull { it !== p && it.track == p.track && kotlin.math.abs(it.start - (p.start + p.len)) < 0.06f }
                 if (L0 != null || R0 != null) {
                     val hasXf = (L0 != null && p.fadeIn > 0.01f && L0.fadeOut > 0.01f) || (R0 != null && p.fadeOut > 0.01f && R0.fadeIn > 0.01f)
-                    androidx.compose.material3.DropdownMenuItem(text = { Text(if (hasXf) "Remove Crossfade" else "Create Crossfade (Ctrl+Alt+F)", fontSize = 12.sp, color = Pal.orange) }, onClick = {
+                    androidx.compose.material3.DropdownMenuItem(text = { Text(if (hasXf) "Remove Crossfade" else "Create Crossfade (Ctrl+Alt+F)", fontSize = 12.sp) }, onClick = {
                         menu = false
                         val xf = if (hasXf) 0f else 0.25f
                         L0?.let { it.fadeOut = xf.coerceAtMost(it.len * 0.5f); p.fadeIn = xf.coerceAtMost(p.len * 0.5f) }
@@ -1055,7 +1055,7 @@ private fun PlaceBlock(ui: UiState, t: TrackUi, p: Place, dens: androidx.compose
             androidx.compose.material3.DropdownMenuItem(text = { Text("Copy", fontSize = 12.sp) }, onClick = { menu = false; a.selPlace = p; ui.arrCopySel() })
             androidx.compose.material3.DropdownMenuItem(text = { Text("Paste (after)", fontSize = 12.sp) }, onClick = { menu = false; a.selPlace = p; ui.arrPaste() })
             androidx.compose.material3.DropdownMenuItem(text = { Text("Repeat ×4", fontSize = 12.sp) }, onClick = { menu = false; a.selPlace = p; ui.arrRepeatSel(4) })
-            androidx.compose.material3.DropdownMenuItem(text = { Text("Duplicate (after)", fontSize = 12.sp) }, onClick = { menu = false; a.places.add(Place(p.track, p.scene, p.start + p.len, p.len)); ui.arrPush() })
+            androidx.compose.material3.DropdownMenuItem(text = { Text("Duplicate (after)", fontSize = 12.sp) }, onClick = { menu = false; ui.arrDuplicatePlace(p) })
             androidx.compose.material3.DropdownMenuItem(text = { Text("Delete", fontSize = 12.sp, color = Pal.red) }, onClick = { menu = false; if (a.selPlace === p) a.selPlace = null; a.places.remove(p); ui.arrPush() })
             androidx.compose.material3.DropdownMenuItem(text = { Text("Create Alias", fontSize = 12.sp) }, onClick = { menu = false; a.places.add(Place(p.track, p.scene, p.start + p.len, p.len).also { it.off = p.off; it.fade = p.fade }); ui.arrPush() })
             if (alias) androidx.compose.material3.DropdownMenuItem(text = { Text("Make Unique", fontSize = 12.sp) }, onClick = { menu = false; ui.arrMakeUnique(t, p) })
@@ -1083,9 +1083,9 @@ private fun PlaceBlock(ui: UiState, t: TrackUi, p: Place, dens: androidx.compose
                 androidx.compose.material3.DropdownMenuItem(text = { Text("Crop Clip", fontSize = 12.sp) }, onClick = { menu = false; ui.cropClip(t, p.scene) })
                 if (clip.type == 1) {
                     androidx.compose.material3.DropdownMenuItem(text = { Text("Reverse Clip", fontSize = 12.sp) }, onClick = { menu = false; ui.setClip(t, p.scene, Native.C_REVERSE, if ((clip.info.getOrNull(18) ?: 0f) > 0.5f) 0f else 1f) })
-                    androidx.compose.material3.DropdownMenuItem(text = { Text("Slice to New MIDI Track", fontSize = 12.sp, color = Pal.green) }, onClick = { menu = false; ui.clipToSampler(t, p.scene, 2, 0, 16, 0.55f) })
+                    androidx.compose.material3.DropdownMenuItem(text = { Text("Slice to New MIDI Track", fontSize = 12.sp) }, onClick = { menu = false; ui.clipToSampler(t, p.scene, 2, 0, 16, 0.55f) })
                 }
-                androidx.compose.material3.DropdownMenuItem(text = { Text("Bounce Track", fontSize = 12.sp, color = Pal.orange) }, onClick = { menu = false; ui.bipDlg = intArrayOf(t.id, p.scene) })
+                androidx.compose.material3.DropdownMenuItem(text = { Text("Bounce Track", fontSize = 12.sp) }, onClick = { menu = false; ui.arrBounceTrack(t, p) })
             }
             androidx.compose.material3.HorizontalDivider()
             if (clickBeat > p.start + 0.05f && clickBeat < p.start + p.len - 0.05f) {

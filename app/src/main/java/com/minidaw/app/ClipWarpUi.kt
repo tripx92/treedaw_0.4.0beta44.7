@@ -51,31 +51,31 @@ fun ClipWarpView(ui: UiState) {
     Column(Modifier.fillMaxSize().background(Pal.bg).padding(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (t == null || s < 0 || s >= ui.sceneCount) { Text("Select a clip in SESSION", color = Pal.dim, fontSize = 12.sp); return@Column }
         val clip = t.clips[s]
-        Row(Modifier.fillMaxWidth().height(26.dp).background(Pal.panel2, RoundedCornerShape(3.dp)).padding(horizontal = 3.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-            Btn(if (inspector) "◀" else "▶", inspector, Modifier.width(22.dp).height(18.dp), Pal.orange) { inspector = !inspector }
+        Row(Modifier.fillMaxWidth().height(28.dp).background(Pal.panel2, RoundedCornerShape(3.dp)).padding(horizontal = 3.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+            Btn(if (inspector) "◀" else "▶", inspector, Modifier.width(24.dp).height(22.dp), Pal.orange) { inspector = !inspector }
             Box(Modifier.width(6.dp).height(14.dp).background(Pal.trackColor(t.color), RoundedCornerShape(1.dp)))
             Text("${t.id + 1} ${t.name} · ${if (clip.empty) "empty" else clip.name}", color = Pal.text, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false)
             if (!clip.empty && clip.type == 1) Text("48kHz · ${String.format(java.util.Locale.US, "%.1f", clip.info[2])} BPM", color = Pal.dim, fontSize = 9.sp, maxLines = 1, softWrap = false)
-            Btn(if (ui.playing) "■" else "▶", ui.playing, Modifier.width(26.dp).height(18.dp), Pal.green) { ui.togglePlay() }
+            Btn(if (ui.playing) "■" else "▶", ui.playing, Modifier.width(28.dp).height(22.dp), Pal.green) { ui.togglePlay() }
             if (!clip.empty) {
-                UndoRedoButtons(ui, 18)
-                Chooser(ClipGrid.NAMES, ClipGrid.idx, { ClipGrid.idx = it }, Modifier.width(62.dp).height(18.dp))
-                Btn("Snap", ClipGrid.snap, Modifier.width(40.dp).height(18.dp), Pal.orange) { ClipGrid.snap = !ClipGrid.snap }
+                UndoRedoButtons(ui, 22)
+                Chooser(ClipGrid.NAMES, ClipGrid.idx, { ClipGrid.idx = it }, Modifier.width(64.dp).height(22.dp))
+                Btn("Snap", ClipGrid.snap, Modifier.width(42.dp).height(22.dp), Pal.orange) { ClipGrid.snap = !ClipGrid.snap }
                 if (clip.type == 1) {
-                    Btn("▼ WARP", ClipGrid.warpEdit, Modifier.width(56.dp).height(18.dp), Pal.yellow) { ClipGrid.warpEdit = !ClipGrid.warpEdit }
-                    Btn("Crop", false, Modifier.width(40.dp).height(18.dp)) { ui.cropClip(t, s) }
-                    Btn("Slice", false, Modifier.width(40.dp).height(18.dp), Pal.green) { sliceDlg = true }
-                    Btn("Stems", false, Modifier.width(44.dp).height(18.dp), Pal.orange) { ui.splitStems(t, s) }
+                    Btn("▼ WARP", ClipGrid.warpEdit, Modifier.width(58.dp).height(22.dp), Pal.yellow) { ClipGrid.warpEdit = !ClipGrid.warpEdit }
+                    Btn("Crop", false, Modifier.width(42.dp).height(22.dp)) { ui.cropClip(t, s) }
+                    Btn("Slice", false, Modifier.width(42.dp).height(22.dp), Pal.green) { sliceDlg = true }
+                    Btn("Stems", false, Modifier.width(46.dp).height(22.dp), Pal.orange) { ui.splitStems(t, s) }
                 }
-                if (clip.type == 2 && clip.code.isNotEmpty()) Btn(L("Код ↗", "Code ↗"), false, Modifier.width(52.dp).height(18.dp), Pal.blue) { ui.tab = 4 }
-                if (clip.type == 2 && clip.code.isEmpty() && clip.info[30] < 0.5f) Btn("→ Step", false, Modifier.width(46.dp).height(18.dp), Pal.blue) { ui.midiToSeq(t, s) }
-                Btn(if (tools) "◀ Tools" else "Tools ▶", tools, Modifier.width(58.dp).height(18.dp), Pal.blue) { tools = !tools }
-                Btn("Dup", false, Modifier.width(34.dp).height(18.dp)) { ui.duplicateClip(t, s) }
-                Btn("Del", false, Modifier.width(32.dp).height(18.dp), Pal.red) { ui.deleteClip(t, s) }
+                if (clip.type == 2 && clip.code.isNotEmpty()) Btn(L("Код ↗", "Code ↗"), false, Modifier.width(54.dp).height(22.dp), Pal.blue) { ui.tab = 4 }
+                if (clip.type == 2 && clip.code.isEmpty() && clip.info[30] < 0.5f) Btn("→ Step", false, Modifier.width(48.dp).height(22.dp), Pal.blue) { ui.midiToSeq(t, s) }
+                Btn(if (tools) "◀ Tools" else "Tools ▶", tools, Modifier.width(60.dp).height(22.dp), Pal.blue) { tools = !tools }
+                Btn("Dup", false, Modifier.width(36.dp).height(22.dp)) { ui.duplicateClip(t, s) }
+                Btn("Del", false, Modifier.width(34.dp).height(22.dp), Pal.red) { ui.deleteClip(t, s) }
             } else {
-                Btn("Load audio…", false, Modifier.width(86.dp).height(18.dp)) { ui.requestLoad(t, s) }
-                if (t.isInst) Btn("New MIDI", false, Modifier.width(68.dp).height(18.dp), Pal.green) { ui.newMidiClip(t, s) }
-                if (t.isInst) Btn("New Step", false, Modifier.width(68.dp).height(18.dp), Pal.green) { ui.newStepSeqClip(t, s) }
+                Btn("Load audio…", false, Modifier.width(88.dp).height(22.dp)) { ui.requestLoad(t, s) }
+                if (t.isInst) Btn("New MIDI", false, Modifier.width(70.dp).height(22.dp), Pal.green) { ui.newMidiClip(t, s) }
+                if (t.isInst) Btn("New Step", false, Modifier.width(70.dp).height(22.dp), Pal.green) { ui.newStepSeqClip(t, s) }
             }
         }
         if (clip.empty) { SceneParams(ui, s); return@Column }
@@ -90,7 +90,7 @@ fun ClipWarpView(ui: UiState) {
                 }
             }
             if (clip.type == 2 && clip.info[30] > 0.5f) StepSeqEditor(ui, t, s, Modifier.weight(1f).fillMaxHeight())
-            else if (clip.type == 2) PianoRoll(ui, t, s, false, Modifier.weight(1f).fillMaxHeight())
+            else if (clip.type == 2) PianoRoll(ui, t, s, false, Modifier.weight(1f).fillMaxHeight().clipToBounds())
             else if (clip.type == 1) WaveEditor(ui, t, s, clip, Modifier.weight(1f).fillMaxHeight().clipToBounds())
         }
     }
@@ -1008,9 +1008,9 @@ private fun Live11Inspector(ui: UiState, t: TrackUi, s: Int, clip: ClipUi, modif
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                Btn("÷2", false, Modifier.weight(1f).height(18.dp)) { ui.scaleClipLen(t, s, 0.5f) }
-                Btn("×2", false, Modifier.weight(1f).height(18.dp)) { ui.scaleClipLen(t, s, 2f) }
-                Btn("∿ Env", EnvUi.open, Modifier.weight(1.2f).height(18.dp), Pal.orange) { EnvUi.open = !EnvUi.open }
+                Btn("÷2", false, Modifier.weight(1f).height(22.dp)) { ui.scaleClipLen(t, s, 0.5f) }
+                Btn("×2", false, Modifier.weight(1f).height(22.dp)) { ui.scaleClipLen(t, s, 2f) }
+                Btn("∿ Env", EnvUi.open, Modifier.weight(1.2f).height(22.dp), Pal.orange) { EnvUi.open = !EnvUi.open }
             }
         }
         if (audio) {

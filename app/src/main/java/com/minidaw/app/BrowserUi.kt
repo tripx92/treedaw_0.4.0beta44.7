@@ -156,15 +156,32 @@ fun UiState.browserPreview(e: Entry) {
 
 private data class TreeRow(val entry: Entry, val depth: Int)
 
-private object LiveBrowserState {
+internal object LiveBrowserState {
     val colNames = listOf("Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Gray")
     val colColors = listOf(Color(0xFFFF4D4D), Color(0xFFFF9E2C), Color(0xFFFFD83B), Color(0xFF39D96C), Color(0xFF47A8FF), Color(0xFFB36BFF), Color(0xFF9AA3AD))
     val categories = listOf("All", "Audio", "Drums", "MIDI", "Video", "Instruments", "Audio FX")
     var selCollection by mutableIntStateOf(-1)
     var selCategory by mutableIntStateOf(0)
     val tags = mutableStateMapOf<String, Int>()
+    val tagEntries = mutableStateMapOf<String, Entry>()
     val expanded = mutableStateMapOf<String, List<Entry>>()
     val loading = mutableStateMapOf<String, Boolean>()
+    var loadedPrefs = false
+    fun ensureLoaded(ctx: Context) {
+        if (loadedPrefs) return; loadedPrefs = true
+        val sp = ctx.getSharedPreferences("treedaw_tags", Context.MODE_PRIVATE)
+        for ((k, v) in sp.all) if (v is Int && v in 0..6) {
+            tags[k] = v
+            val f = File(k)
+            if (f.exists() && f.isFile) tagEntries[k] = Entry(f.name, f.absolutePath, false, Uri.fromFile(f))
+        }
+    }
+    fun setTag(ctx: Context, e: Entry, col: Int) {
+        val sp = ctx.getSharedPreferences("treedaw_tags", Context.MODE_PRIVATE).edit()
+        if (col < 0) { tags.remove(e.docId); tagEntries.remove(e.docId); sp.remove(e.docId) }
+        else { tags[e.docId] = col; tagEntries[e.docId] = e; sp.putInt(e.docId, col) }
+        sp.apply()
+    }
 }
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -172,6 +189,7 @@ private object LiveBrowserState {
 fun BrowserPanel(ui: UiState, modifier: Modifier = Modifier) {
     val b = ui.browser
     LaunchedEffect(Unit) {
+        LiveBrowserState.ensureLoaded(ui.ctx)
         ui.placesLoad()
         if (IS_DESKTOP_JVM && b.tree == null && b.picked.isEmpty()) desktopStartDir()?.let { b.src = 2; ui.browserOpen(Uri.fromFile(it)) }
     }
@@ -275,26 +293,62 @@ fun BrowserPanel(ui: UiState, modifier: Modifier = Modifier) {
                 if (LiveBrowserState.selCategory == 5 && LiveBrowserState.selCollection < 0) {
                     LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                         items(Names.inst.mapIndexed { i, n -> i to n }.filter { b.query.isBlank() || it.second.contains(b.query, ignoreCase = true) }) { (idx, name) ->
-                            Row(Modifier.fillMaxWidth().height(28.dp).padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            var rowPos by remember(idx) { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+                            val dragDens = androidx.compose.ui.platform.LocalDensity.current.density
+                            fun loadInstNow() {
+                                val tr = (if (BrowserDrag.hoverTrack >= 0) ui.tracks.firstOrNull { it.id == BrowserDrag.hoverTrack && it.isInst } else null)
+                                    ?: target?.takeIf { it.isInst } ?: run { ui.addTrack(1); ui.tracks.lastOrNull { it.cfg[0] > 0.5f } }
+                                if (tr != null) { ui.selTrack = tr.id; ui.setInstType(tr, idx); LiveUi.openDetail(1) }
+                            }
+                            Row(Modifier.fillMaxWidth().height(28.dp).padding(horizontal = 2.dp)
+                                .onGloballyPositioned { rowPos = it.positionInRoot() }
+                                .pointerInput(idx) {
+                                    detectMouseDrag(
+                                        onStart = { o -> BrowserDrag.entry = Entry(name, "inst:$idx", false, Uri.EMPTY); BrowserDrag.pos = rowPos + o; ui.updateBrowserHover(BrowserDrag.pos, dragDens) },
+                                        onEnd = { if (BrowserDrag.hoverTrack >= 0 || BrowserDrag.pos.x > rowPos.x + 100f * dragDens) loadInstNow(); BrowserDrag.entry = null; BrowserDrag.hoverTrack = -1; BrowserDrag.hoverBeat = -1f }
+                                    ) { ch -> BrowserDrag.pos = rowPos + ch.position; ui.updateBrowserHover(BrowserDrag.pos, dragDens) }
+                                }
+                                .pointerInput(idx) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { o -> BrowserDrag.entry = Entry(name, "inst:$idx", false, Uri.EMPTY); BrowserDrag.pos = rowPos + o; ui.updateBrowserHover(BrowserDrag.pos, dragDens) },
+                                        onDragEnd = { if (BrowserDrag.hoverTrack >= 0 || BrowserDrag.pos.x > rowPos.x + 100f * dragDens) loadInstNow(); BrowserDrag.entry = null; BrowserDrag.hoverTrack = -1; BrowserDrag.hoverBeat = -1f },
+                                        onDragCancel = { BrowserDrag.entry = null; BrowserDrag.hoverTrack = -1; BrowserDrag.hoverBeat = -1f }
+                                    ) { ch, _ -> ch.consume(); BrowserDrag.pos = rowPos + ch.position; ui.updateBrowserHover(BrowserDrag.pos, dragDens) }
+                                }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("🎹", fontSize = 11.sp)
                                 Text(name, color = Pal.text, fontSize = 11.sp, modifier = Modifier.weight(1f), maxLines = 1)
-                                Btn("Load", false, Modifier.width(44.dp).height(22.dp), Pal.orange) {
-                                    val tr = target?.takeIf { it.isInst } ?: run { ui.addTrack(1); ui.tracks.lastOrNull { it.cfg[0] > 0.5f } }
-                                    if (tr != null) { ui.selTrack = tr.id; ui.setInstType(tr, idx) }
-                                }
+                                Btn("Load", false, Modifier.width(44.dp).height(22.dp), Pal.orange) { loadInstNow() }
                             }
                         }
                     }
                 } else if (LiveBrowserState.selCategory == 6 && LiveBrowserState.selCollection < 0) {
                     LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                         items(Names.fx.mapIndexed { i, n -> i to n }.filter { b.query.isBlank() || it.second.contains(b.query, ignoreCase = true) }) { (idx, name) ->
-                            Row(Modifier.fillMaxWidth().height(28.dp).padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            var rowPos by remember(idx) { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+                            val dragDens = androidx.compose.ui.platform.LocalDensity.current.density
+                            fun loadFxNow() {
+                                val tr = (if (BrowserDrag.hoverTrack >= 0) ui.tracks.firstOrNull { it.id == BrowserDrag.hoverTrack } else null)
+                                    ?: target ?: ui.tracks.firstOrNull { it.cfg[0] > 0.5f }
+                                if (tr != null) { ui.selTrack = tr.id; val freeSlot = (0 until 32).firstOrNull { tr.cfg[fxTypeIdx(it)].toInt() < 0 } ?: 0; ui.setFxType(tr, freeSlot, idx); LiveUi.openDetail(1) }
+                            }
+                            Row(Modifier.fillMaxWidth().height(28.dp).padding(horizontal = 2.dp)
+                                .onGloballyPositioned { rowPos = it.positionInRoot() }
+                                .pointerInput(idx) {
+                                    detectMouseDrag(
+                                        onStart = { o -> BrowserDrag.entry = Entry(name, "fx:$idx", false, Uri.EMPTY); BrowserDrag.pos = rowPos + o; ui.updateBrowserHover(BrowserDrag.pos, dragDens) },
+                                        onEnd = { if (BrowserDrag.hoverTrack >= 0 || BrowserDrag.pos.x > rowPos.x + 100f * dragDens) loadFxNow(); BrowserDrag.entry = null; BrowserDrag.hoverTrack = -1; BrowserDrag.hoverBeat = -1f }
+                                    ) { ch -> BrowserDrag.pos = rowPos + ch.position; ui.updateBrowserHover(BrowserDrag.pos, dragDens) }
+                                }
+                                .pointerInput(idx) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { o -> BrowserDrag.entry = Entry(name, "fx:$idx", false, Uri.EMPTY); BrowserDrag.pos = rowPos + o; ui.updateBrowserHover(BrowserDrag.pos, dragDens) },
+                                        onDragEnd = { if (BrowserDrag.hoverTrack >= 0 || BrowserDrag.pos.x > rowPos.x + 100f * dragDens) loadFxNow(); BrowserDrag.entry = null; BrowserDrag.hoverTrack = -1; BrowserDrag.hoverBeat = -1f },
+                                        onDragCancel = { BrowserDrag.entry = null; BrowserDrag.hoverTrack = -1; BrowserDrag.hoverBeat = -1f }
+                                    ) { ch, _ -> ch.consume(); BrowserDrag.pos = rowPos + ch.position; ui.updateBrowserHover(BrowserDrag.pos, dragDens) }
+                                }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("🎛", fontSize = 11.sp)
                                 Text(name, color = Pal.text, fontSize = 11.sp, modifier = Modifier.weight(1f), maxLines = 1)
-                                Btn("+ FX", false, Modifier.width(44.dp).height(22.dp), Pal.blue) {
-                                    val tr = target ?: ui.tracks.firstOrNull { it.cfg[0] > 0.5f }
-                                    if (tr != null) { val freeSlot = (0 until 32).firstOrNull { tr.cfg[fxTypeIdx(it)].toInt() < 0 } ?: 0; ui.setFxType(tr, freeSlot, idx); LiveUi.openDetail(1) }
-                                }
+                                Btn("+ FX", false, Modifier.width(44.dp).height(22.dp), Pal.blue) { loadFxNow() }
                             }
                         }
                     }
@@ -313,19 +367,33 @@ fun BrowserPanel(ui: UiState, modifier: Modifier = Modifier) {
                         }
                         return qOk && cOk && catOk
                     }
-                    val baseSorted = rawList.filter(::matchEntry)
-                        .let { l -> if (b.simRef != null && !b.flat && b.src != 1) l.sortedWith(compareBy({ !it.isDir }, { -(b.simScore[it.docId] ?: -1f) })) else l }
                     val treeRows = ArrayList<TreeRow>()
-                    fun appendTree(itemsList: List<Entry>, depth: Int) {
-                        for (it in itemsList) {
-                            if (!matchEntry(it)) continue
-                            treeRows.add(TreeRow(it, depth))
-                            if (it.isDir && depth < 5) {
-                                LiveBrowserState.expanded[it.docId]?.let { kids -> appendTree(kids, depth + 1) }
+                    if (LiveBrowserState.selCollection >= 0) {
+                        val pool = LinkedHashMap<String, Entry>()
+                        for (e in LiveBrowserState.tagEntries.values) if (!e.isDir) pool[e.docId] = e
+                        for (e in b.entries) if (!e.isDir) pool[e.docId] = e
+                        for (kids in LiveBrowserState.expanded.values) for (e in kids) if (!e.isDir) pool[e.docId] = e
+                        for (e in b.picked) if (!e.isDir) pool[e.docId] = e
+                        for (e in b.project) if (!e.isDir) pool[e.docId] = e
+                        for (e in pool.values) if (matchEntry(e)) treeRows.add(TreeRow(e, 0))
+                    } else if (b.simRef != null) {
+                        val pool = LinkedHashMap<String, Entry>()
+                        for (e in rawList) if (!e.isDir) pool[e.docId] = e
+                        for (kids in LiveBrowserState.expanded.values) for (e in kids) if (!e.isDir) pool[e.docId] = e
+                        val sortedSim = pool.values.filter(::matchEntry).sortedByDescending { b.simScore[it.docId] ?: -1f }
+                        for (e in sortedSim) treeRows.add(TreeRow(e, 0))
+                    } else {
+                        fun appendTree(itemsList: List<Entry>, depth: Int) {
+                            for (it in itemsList) {
+                                if (!matchEntry(it)) continue
+                                treeRows.add(TreeRow(it, depth))
+                                if (it.isDir && depth < 5) {
+                                    LiveBrowserState.expanded[it.docId]?.let { kids -> appendTree(kids, depth + 1) }
+                                }
                             }
                         }
+                        appendTree(rawList, 0)
                     }
-                    appendTree(baseSorted, 0)
                     fun toggleDir(dir: Entry) {
                         if (LiveBrowserState.expanded.containsKey(dir.docId)) {
                             LiveBrowserState.expanded.remove(dir.docId)
@@ -393,7 +461,7 @@ fun BrowserPanel(ui: UiState, modifier: Modifier = Modifier) {
                                     Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(if (tagIdx in 0..6) LiveBrowserState.colColors[tagIdx] else Pal.line.copy(alpha = 0.4f))
                                         .clickable {
                                             val next = if (LiveBrowserState.selCollection >= 0) (if (tagIdx == LiveBrowserState.selCollection) -1 else LiveBrowserState.selCollection) else (if (tagIdx >= 6) -1 else tagIdx + 1)
-                                            if (next < 0) LiveBrowserState.tags.remove(e.docId) else LiveBrowserState.tags[e.docId] = next
+                                            LiveBrowserState.setTag(ui.ctx, e, next)
                                         })
                                 }
                                 if (e.isDir) Text((if (isExp) "▾ 📂" else "▸ 📁"), color = if (isExp) Pal.orange else Pal.text, fontSize = 11.sp, modifier = Modifier.width(34.dp))
@@ -401,8 +469,8 @@ fun BrowserPanel(ui: UiState, modifier: Modifier = Modifier) {
                                 Text(e.name, color = Pal.text, fontWeight = if (e.isDir) androidx.compose.ui.text.font.FontWeight.Bold else null, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 val isMid = e.name.substringAfterLast('.', "").lowercase().let { it == "mid" || it == "midi" }
                                 val isVid = isVideoFileName(e.name)
-                                if (!e.isDir && b.simRef != null && !b.flat && b.src != 1) b.simScore[e.docId]?.let { sc -> Text("${sc.roundToInt()}%", color = if (e.docId == b.simRef) Pal.orange else Pal.green, fontSize = 10.sp, modifier = Modifier.width(34.dp)) }
-                                if (!e.isDir && !isMid && !isVid && !b.flat && b.src != 1) Btn("≈", b.simRef == e.docId, Modifier.width(24.dp).height(22.dp), Pal.orange) { ui.browserSimilar(e) }
+                                if (!e.isDir && b.simRef != null) b.simScore[e.docId]?.let { sc -> Text("${sc.roundToInt()}%", color = if (e.docId == b.simRef) Pal.orange else Pal.green, fontSize = 10.sp, modifier = Modifier.width(34.dp)) }
+                                if (!e.isDir && !isMid && !isVid) Btn("≈", b.simRef == e.docId, Modifier.width(24.dp).height(22.dp), Pal.orange) { ui.browserSimilar(e) }
                                 if (!e.isDir) Btn(if (isVid) "🎬" else "Load", false, Modifier.width(38.dp).height(22.dp), if (isVid) Pal.orange else Pal.blue) { if (isVid) ui.loadVideoFromBrowser(e.name, e.uri) else ui.smartLoad(e) }
                             }
                         }
