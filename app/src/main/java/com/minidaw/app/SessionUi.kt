@@ -436,6 +436,7 @@ fun ClipSlot(ui: UiState, t: TrackUi, s: Int) {
                     item(L("Переместить в…", "Move to…")) { ui.clipXfer = Triple(t.id, s, false); ui.dialog = "clipMove" }
                     item(L("Копировать в…", "Copy to…")) { ui.clipXfer = Triple(t.id, s, true); ui.dialog = "clipMove" }
                     item("Copy") { ui.clipClipboard = t.id to s; ui.clipClipLen = 0f; ui.message = L("Клип скопирован", "Clip copied") }
+                    item("Consolidate") { ui.sessionConsolidate(t, s) }
                     item("Bounce → new audio track") { ui.bounceToNewTrack(t, s) }
                     item(L("Bounce in Place…", "Bounce in Place…")) { ui.bipDlg = intArrayOf(t.id, s) }
                     item("Delete clip") { ui.deleteClip(t, s) }

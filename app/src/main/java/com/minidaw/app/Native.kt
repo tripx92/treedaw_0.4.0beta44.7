@@ -107,6 +107,7 @@ object Native {
     external fun exportToFd(fd: Int, source: Int, srcTrack: Int, startScene: Int, beats: Double, tail: Double, pre: Boolean, ign: Boolean, bits: Int, dither: Boolean, norm: Boolean): Int
     external fun bounce(source: Int, srcTrack: Int, startScene: Int, beats: Double, tail: Double, pre: Boolean, dstTrack: Int, dstSlot: Int): Int
     external fun bounce2(source: Int, srcTrack: Int, startScene: Int, beats: Double, tail: Double, pre: Boolean, dstTrack: Int, dstSlot: Int, wrap: Boolean): Int
+    external fun bounceDry(source: Int, srcTrack: Int, startScene: Int, beats: Double, tail: Double, dstTrack: Int, dstSlot: Int, wrap: Boolean): Int
 
     external fun strudelCompile(code: String, out: FloatArray): String
     external fun arrPut(places: FloatArray, nPlaces: Int, lanes: FloatArray, laneFloats: Int): Boolean

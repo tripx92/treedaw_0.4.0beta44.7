@@ -124,17 +124,7 @@ fun UiState.arrPush() {
     if (prev != null && prev != cur && !sessionLoading) {
         hist.record("arr:places", "Arrangement", { restorePlaces(prev) }, { restorePlaces(cur) })
     }
-    val active = arr.places.filter { !it.muted }
-    val p = FloatArray(active.size * 6)
-    active.forEachIndexed { i, q -> p[i * 6] = q.track.toFloat(); p[i * 6 + 1] = q.scene.toFloat(); p[i * 6 + 2] = q.start; p[i * 6 + 3] = q.len; p[i * 6 + 4] = q.off; p[i * 6 + 5] = if (q.fade || q.fadeIn > 0.01f || q.fadeOut > 0.01f) 1f else 0f }
-    val l = ArrayList<Float>()
-    for (ln in arr.lanes) {
-        if (ln.pts.isEmpty()) continue
-        val pts = ln.pts.sortedBy { it.beat }.take(64)
-        l.add(maxOf(0, ln.track).toFloat()); l.add(ln.param.toFloat()); l.add(pts.size.toFloat())   // дорожка -1 (Master / Tempo) уходит как 0, движок её игнорирует
-        for (pt in pts) { l.add(pt.beat); l.add(pt.v); l.add(if (pt.hold) 1f else 0f) }
-    }
-    Native.arrPut(p, active.size, l.toFloatArray(), l.size)
+    arrPushRaw()
 }
 fun UiState.arrLoopPush() { Native.arrLoop(arr.loopOn, arr.loopS, arr.loopE) }
 fun UiState.arrLoopFromSel() {
@@ -776,20 +766,67 @@ fun UiState.arrConsolidate(t: TrackUi, p: Place? = null) {
         arr.places.add(np); arr.selPlace = np; arr.multi.add(np); arr.selStart = s0; arr.selEnd = s1; arrPush()
         message = L("Клипы объединены (Consolidate)", "Clips consolidated")
     } else {
-        if (busy) return; busy = true
+        if (busy || t.isGroup) return; busy = true
         scope.launch {
-            arrPush(); kotlinx.coroutines.delay(60)
+            arrPushRaw(); kotlinx.coroutines.delay(60)
             Native.setArrExportStart(s0.toDouble())
-            val r = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Native.bounce2(1, t.id, -2, span.toDouble(), 0.0, false, t.id, free, false) } } catch (_: Throwable) { -9 }
+            val r = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Native.bounceDry(1, t.id, -2, span.toDouble(), 0.0, t.id, free, false) } } catch (_: Throwable) { -9 }
             if (r < 0) { message = L("Consolidate не удался ($r)", "Consolidate failed ($r)"); busy = false; return@launch }
-            kotlinx.coroutines.delay(100); refreshClips()
-            repeat(10) { if (t.clips[free].type != 1) { kotlinx.coroutines.delay(70); refreshClips() } }
+            refreshClips()
+            repeat(10) { if (t.clips[free].type != 1) { kotlinx.coroutines.delay(60); refreshClips() } }
+            t.clips[free].markers.clear(); t.clips[free].mkSaved = emptyList()
+            setClip(t, free, Native.C_START, 0f)
+            setClip(t, free, Native.C_LOOP, 0f)
+            setClip(t, free, Native.C_LEND, span)
             t.clips[free].name = (srcClip?.name?.ifEmpty { "Audio" } ?: t.name.ifEmpty { "Audio" }) + " [Cons]"
             arrTrimRange(t.id, s0, s1); arr.multi.clear()
             val np = Place(t.id, free, s0, span)
             arr.places.add(np); arr.selPlace = np; arr.multi.add(np); arr.selStart = s0; arr.selEnd = s1; arrPush()
             message = L("Клипы объединены (Consolidate)", "Clips consolidated"); busy = false
         }
+    }
+}
+
+/** Consolidate в Session View: рендерит клип слота (Warp/Pitch/Clip Gain или MIDI через инструмент) в аудиоклип [Cons]. */
+fun UiState.sessionConsolidate(t: TrackUi, scene: Int) {
+    if (busy || t.isGroup || scene !in 0 until sceneCount) return
+    val clip = t.clips.getOrNull(scene) ?: return
+    val len = clip.lenBeats
+    if (clip.empty || len <= 0f) { message = L("Нет клипа для Consolidate", "No clip to consolidate"); return }
+    val srcName = clip.name.ifBlank { t.name }
+    busy = true
+    scope.launch {
+        val newTrack = t.isInst
+        val dst: TrackUi
+        val dstSlot: Int
+        if (newTrack) {
+            val d = addTrack(0, t.parent) ?: run { busy = false; return@launch }
+            val idx = tracks.indexOf(t); tracks.remove(d); tracks.add(minOf(tracks.size, idx + 1), d)
+            d.name = "$srcName [Cons]"; d.color = t.color
+            val copyMix = arrayOf(Native.T_VOL to 3, Native.T_PAN to 4, Native.T_SENDA to 5, Native.T_SENDB to 6, Native.T_XF to 9)
+            for ((p, ci) in copyMix) setTrack(d, p, t.cfg[ci])
+            kotlinx.coroutines.delay(80)
+            dst = d; dstSlot = scene
+        } else {
+            val free = t.clips.indexOfFirst { it.empty }
+            dst = t; dstSlot = if (free >= 0) free else scene
+        }
+        val r = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Native.bounceDry(1, t.id, scene, len.toDouble(), 0.0, dst.id, dstSlot, false) } } catch (_: Throwable) { -9 }
+        if (r < 0) {
+            if (newTrack) deleteTrack(dst)
+            message = L("Consolidate не удался ($r)", "Consolidate failed ($r)")
+            busy = false; return@launch
+        }
+        refreshClips()
+        repeat(10) { if (dst.clips[dstSlot].type != 1) { kotlinx.coroutines.delay(60); refreshClips() } }
+        dst.clips[dstSlot].markers.clear(); dst.clips[dstSlot].mkSaved = emptyList()
+        setClip(dst, dstSlot, Native.C_START, 0f)
+        setClip(dst, dstSlot, Native.C_LOOP, 0f)
+        setClip(dst, dstSlot, Native.C_LEND, len)
+        dst.clips[dstSlot].name = "$srcName [Cons]"
+        selTrack = dst.id; selScene = dstSlot
+        message = L("Клип консолидирован → «${dst.name}» [Cons]", "Clip consolidated → “${dst.name}” [Cons]")
+        busy = false
     }
 }
 

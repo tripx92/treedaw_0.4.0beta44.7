@@ -47,7 +47,9 @@ fun UiState.handleShortcut(e: KeyEvent): Boolean {
         }
         Key.J -> {
             val p = arr.selPlace
-            if (inArr && t != null && (p != null || arr.selEnd - arr.selStart > 0.25f)) { arrConsolidate(t, p); true } else false
+            if (inArr && t != null && (p != null || arr.selEnd - arr.selStart > 0.25f)) { arrConsolidate(t, p); true }
+            else if (!inArr && t != null && s in 0 until sceneCount && !t.clips[s].empty) { sessionConsolidate(t, s); true }
+            else false
         }
         Key.L -> {
             if (inArr) { arrLoopFromSel(); true }
