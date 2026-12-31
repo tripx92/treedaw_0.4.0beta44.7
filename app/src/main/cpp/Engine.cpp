@@ -455,7 +455,8 @@ void Engine::startClip(int t, int slot, int legato) {
     else if (legato == LG_SYNCED) nb = (beat < (endB - stB)) ? (stB + beat) : (lsB + std::fmod(beat - (endB - stB), spanB));
     R.playing = slot; R.clipBeat = nb; R.loops = 0; R.xfN = 0; R.rdPos = -1.0;
     if (arrRec && playing) arrEmit(t, slot, beat);
-    R.fadeIn = (legato == LG_OFF) ? 0.f : 1.f;
+    bool hadAudio = std::fabs(R.tailL) > 1e-6f || std::fabs(R.tailR) > 1e-6f;
+    R.fadeIn = (legato == LG_OFF && hadAudio) ? 0.f : 1.f;
     R.fiG = (legato == LG_OFF && c.type == 1 && c.fadeInMs > 0.f) ? 0.f : 1.f;   // линейный Fade In клипа
     R.ws = warp::State();
     if (c.type == 2) { for (int i = 0; i < 128; i++) { R.noteHeld[i] = false; R.noteOff[i] = 0.f; } }

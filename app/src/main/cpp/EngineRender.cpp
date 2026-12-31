@@ -165,7 +165,7 @@ int Engine::bounceToClip(const RenderJob& job, int dstTrack, int dstSlot) {
     SampleData* sd = new SampleData((int)total, true);
     for (long long i = 0; i < total; i++) { sd->l[i] = data[(size_t)i * 2]; sd->r[i] = data[(size_t)i * 2 + 1]; }
     ClipCfg* cfg = new ClipCfg();
-    cfg->type = 1; cfg->sample = sd; cfg->lenBeats = (float)lenB; cfg->srcBpm = (float)(60.0 * lenB * SR / (double)refFr); cfg->warpMode = WM_COMPLEX;
+    cfg->type = 1; cfg->sample = sd; cfg->lenBeats = (float)lenB; cfg->srcBpm = (float)(60.0 * lenB * SR / (double)refFr); cfg->warpMode = WM_BEATS;
     cmd(OP_CLIP_PUT, dstTrack, dstSlot, 0, 0, 0, cfg);
     if (!busy.load()) { Cmd cm; while (cmds.pop(cm)) applyCmd(cm); }
     return (int)total;

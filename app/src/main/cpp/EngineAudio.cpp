@@ -96,8 +96,9 @@ void Engine::renderAudio(int t, int n, float* L, float* Rr) {
             warp::Src S{s->l, s->r, frames, mono, rs, rl, c->tr, (int)c->nTr}; warp::State& W = R.ws; const double stp = rev ? -pitch : pitch;
             bool jumped = false;
             if (!W.haveIdeal || std::fabs(ideal - W.lastIdeal) > 512.0) {
+                bool hadPrev = W.havePrev;
                 W.lastIdeal = ideal - 1.0; W.haveIdeal = true; W.trIdx = 0; jumped = true;
-                R.fadeIn = 0.f;   // антиклик-кроссфейд при сдвиге маркера, Start/Loop/End или петли
+                if (hadPrev) R.fadeIn = 0.f;   // антиклик-кроссфейд только при скачке внутри уже играющего клипа
                 for (auto& v : W.v) if (v.on) { v.rel = std::max(v.rel, 192); v.relN = std::max(v.relN, 192); }
             }
             if (mode == WM_BEATS && !rev && c->nTr > 0) {   // нарезка по транзиентам: слайсы играют 1.0x от своей атаки
