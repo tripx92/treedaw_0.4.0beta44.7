@@ -816,3 +816,19 @@ JF(jint, harmLast)(JNIEnv* env, jobject, jint trk, jintArray out) {
     const int n = gEngine->harmLast(trk, tmp, std::min((int)mdaw::hm::MAXN, (int)env->GetArrayLength(out))); for (int i = 0; i < n; i++) o[i] = tmp[i];
     env->ReleaseIntArrayElements(out, o, 0); return n;
 }
+
+JF(jboolean, gravScope)(JNIEnv* env, jobject, jint trk, jint fxSlot, jfloatArray out8) {
+    if (!gEngine || !out8 || env->GetArrayLength(out8) < 8) return JNI_FALSE;
+    float tmp[8] = {};
+    if (!gEngine->getGravScope(trk, fxSlot, tmp)) return JNI_FALSE;
+    jfloat* o = env->GetFloatArrayElements(out8, nullptr);
+    for (int i = 0; i < 8; i++) o[i] = tmp[i];
+    env->ReleaseFloatArrayElements(out8, o, 0);
+    return JNI_TRUE;
+}
+JF(jstring, gravPresetName)(JNIEnv* env, jobject, jint idx) {
+    char buf[64] = {}; mdaw::gravPresetName(idx, buf, sizeof(buf));
+    return env->NewStringUTF(buf);
+}
+JF(jint, gravPresetBank)(JNIEnv*, jobject, jint idx) { return mdaw::gravPresetBank(idx); }
+JF(jint, gravPresetCount)(JNIEnv*, jobject) { return mdaw::GRAV_PRESET_TOTAL; }

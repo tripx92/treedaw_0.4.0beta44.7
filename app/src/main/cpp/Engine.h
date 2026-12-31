@@ -261,6 +261,7 @@ public:
     bool loopletToClip(int t, int slot, int dt, int ds);   // готовая петля Looplet -> аудио-клип в слот (dt - аудио-дорожка, ds - сцена)   // расширенные параметры эффекта (Multi-FX до 136, OTT: полосы)
     /** out8[0..3]: снижение уровня (дБ) слотов эффектов (Compressor / Gate; остальные 0); out8[4..7]: текущие выходы четырёх модуляторов (-1..1). */
     void getFxMeters(int t, float* out8);
+    bool getGravScope(int t, int fxSlot, float* out8) const { if (t < 0 || t >= MAX_TRACKS || !trk[t].exists) return false; GravFrame f{}; if (fxSlot < 0) { if (!trk[t].inst || trk[t].inst->type != 13) return false; f = static_cast<const GravSynth*>(trk[t].inst)->scope.latest(); } else { if (fxSlot >= FX_SLOTS || !trk[t].fx[fxSlot] || trk[t].fx[fxSlot]->type != 28) return false; f = static_cast<const GravFX*>(trk[t].fx[fxSlot])->scope.latest(); } out8[0]=f.phase; out8[1]=f.stage; out8[2]=f.hPlus; out8[3]=f.hCross; out8[4]=f.radius; out8[5]=f.angle; out8[6]=f.flash; out8[7]=f.level; return true; }
     /** Один кадр таблицы (2048 точек, уровень 0) для графика; pos 0..1. */
     bool tableFrame(int t, int slot, float pos, float* out2048);
     /** Амплитудный спектр кадра (первые 128 гармоник) для графика. */

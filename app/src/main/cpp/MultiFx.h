@@ -2,6 +2,7 @@
 // Один и тот же MultiFxCore используется как встроенная FX-стойка синтезатора Wavetable и как эффект дорожки «Multi-FX / OTT».
 #pragma once
 #include "Effects.h"
+#include "GravEngine.h"
 #include "StageFx.h"
 #include "VocalStrip.h"
 #include "Eq8.h"
@@ -367,6 +368,7 @@ inline Effect* makeEffect(int type) {
         case 25: e = new FxMbRack(); break;
         case 26: e = new FxS4br(); break;
         case 27: e = new FxProEq(); break;
+        case 28: e = new GravFX(); break;
         default: return nullptr;
     }
     e->type = type;
