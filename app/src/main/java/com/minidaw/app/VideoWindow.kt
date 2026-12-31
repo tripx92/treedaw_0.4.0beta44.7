@@ -32,25 +32,39 @@ fun VideoWindowOverlay(ui: UiState) {
 
     val beat = ui.snap[0]
     val activeClip = vt.activeClipAt(beat)
-    val relSec = if (activeClip != null) ((beat - activeClip.startBeat).coerceAtLeast(0f) * 60f / ui.bpm.coerceAtLeast(1f)) + activeClip.offsetSec else 0f
+    val displayClip = activeClip ?: vt.clips.firstOrNull { !it.muted && it.id == vt.selectedClipId } ?: vt.clips.firstOrNull { !it.muted }
+    val relSec = if (activeClip != null) ((beat - activeClip.startBeat).coerceAtLeast(0f) * 60f / ui.bpm.coerceAtLeast(1f)) + activeClip.offsetSec
+                 else (displayClip?.offsetSec ?: 0f)
 
     var frame by remember { mutableStateOf<ImageBitmap?>(null) }
-    val frameBucket = (relSec * 15f).roundToInt()
-    LaunchedEffect(activeClip?.sourcePath, frameBucket) {
-        if (activeClip == null) { frame = null; return@LaunchedEffect }
-        if (!videoFrameMutex.tryLock()) return@LaunchedEffect
-        try {
-            extractVideoFrameBitmap(activeClip.sourcePath, relSec.toDouble())?.let { frame = it }
-        } finally {
-            videoFrameMutex.unlock()
+    LaunchedEffect(vt.windowOpen, vt.fullscreen) {
+        var lastPath = ""
+        var lastBucket = -1
+        while (true) {
+            val bNow = ui.snap[0]
+            val cur = vt.activeClipAt(bNow) ?: vt.clips.firstOrNull { !it.muted && it.id == vt.selectedClipId } ?: vt.clips.firstOrNull { !it.muted }
+            if (cur == null) {
+                if (frame != null) frame = null
+                lastPath = ""; lastBucket = -1
+            } else {
+                val sec = if (bNow >= cur.startBeat && bNow < cur.startBeat + cur.lenBeats) {
+                    ((bNow - cur.startBeat) * 60f / ui.bpm.coerceAtLeast(1f)) + cur.offsetSec
+                } else cur.offsetSec
+                val bucket = (sec * 24f).roundToInt()
+                if (cur.sourcePath != lastPath || bucket != lastBucket) {
+                    val bmp = extractVideoFrameBitmap(cur.sourcePath, sec.toDouble())
+                    if (bmp != null) { frame = bmp; lastPath = cur.sourcePath; lastBucket = bucket }
+                }
+            }
+            kotlinx.coroutines.delay(32L)
         }
     }
 
     if (vt.fullscreen) {
         Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures(onDoubleTap = { vt.fullscreen = false }) }) {
-            VideoFrameContent(frame, activeClip, Modifier.fillMaxSize())
+            VideoFrameContent(frame, displayClip, Modifier.fillMaxSize())
             Row(Modifier.align(Alignment.TopEnd).padding(12.dp).background(Pal.panel.copy(alpha = 0.85f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("🎬 ${activeClip?.name ?: "No video"}  ·  ${String.format(java.util.Locale.US, "%.2f", relSec)}s", color = Pal.text, fontSize = 11.sp)
+                Text("🎬 ${displayClip?.name ?: "No video"}  ·  ${String.format(java.util.Locale.US, "%.2f", relSec)}s", color = Pal.text, fontSize = 11.sp)
                 Btn("⤡", false, Modifier.width(28.dp).height(24.dp), Pal.orange) { vt.fullscreen = false }
                 Btn("✕", false, Modifier.width(28.dp).height(24.dp), Pal.red) { vt.fullscreen = false; vt.windowOpen = false }
             }
@@ -72,13 +86,13 @@ fun VideoWindowOverlay(ui: UiState) {
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text("🎬 VIDEO", color = Pal.orange, fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                Text(activeClip?.name ?: L("Нет активного клипа", "No active clip"), color = Pal.text, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(displayClip?.name ?: L("Нет активного клипа", "No active clip"), color = Pal.text, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Text("${String.format(java.util.Locale.US, "%.1f", relSec)}s", color = Pal.dim, fontSize = 9.sp)
                 Btn("⛶", false, Modifier.width(24.dp).height(20.dp), Pal.blue) { vt.fullscreen = true }
                 Btn("✕", false, Modifier.width(24.dp).height(20.dp), Pal.red) { vt.windowOpen = false }
             }
             Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black).pointerInput(Unit) { detectTapGestures(onDoubleTap = { vt.fullscreen = true }) }, contentAlignment = Alignment.Center) {
-                VideoFrameContent(frame, activeClip, Modifier.fillMaxSize())
+                VideoFrameContent(frame, displayClip, Modifier.fillMaxSize())
             }
         }
     }

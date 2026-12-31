@@ -57,6 +57,7 @@ class VideoTrackController {
     fun addClip(name: String, sourcePath: String, startBeat: Float = 0f, lenBeats: Float = 16f) {
         val clip = VideoClipItem(name = name, sourcePath = sourcePath, startBeat = startBeat.coerceAtLeast(0f), lenBeats = lenBeats.coerceAtLeast(0.25f))
         clips.add(clip); selectedClipId = clip.id; windowOpen = true
+        if (videoFrameDecoder != null) ensureDesktopFrameCache(sourcePath)
     }
 
     fun splitAtBeat(beat: Float, bpm: Float = 120f) {
@@ -166,23 +167,60 @@ private fun probeVideoDurationSec(ctx: Context, uri: Uri?, sourcePath: String): 
     }.getOrDefault(-1.0)
 }
 
+private val frameCacheJobs = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+private fun frameCacheDirFor(sourcePath: String): File {
+    val f = File(sourcePath)
+    val key = "${f.absolutePath}_${f.length()}_${f.lastModified()}".hashCode().toUInt().toString(16)
+    return File(System.getProperty("java.io.tmpdir"), "treedaw_vframes/$key").apply { mkdirs() }
+}
+
+private fun ensureDesktopFrameCache(sourcePath: String) {
+    val ff = cachedFfmpegPath ?: return
+    if (frameCacheJobs.putIfAbsent(sourcePath, true) != null) return
+    val dir = frameCacheDirFor(sourcePath)
+    if (File(dir, "done.ok").exists()) return
+    Thread({
+        runCatching {
+            val pattern = File(dir, "f_%06d.jpg").absolutePath
+            val pb = ProcessBuilder(ff, "-y", "-v", "error", "-i", sourcePath, "-vf", "fps=24,scale=512:-2", "-q:v", "6", pattern)
+            val proc = pb.redirectErrorStream(true).start()
+            proc.inputStream.readBytes()
+            if (proc.waitFor() == 0) File(dir, "done.ok").writeText("1")
+        }
+        frameCacheJobs.remove(sourcePath)
+    }, "TreeDAW-VideoCache").apply { isDaemon = true }.start()
+}
+
 suspend fun extractVideoFrameBitmap(sourcePath: String, timeSec: Double): ImageBitmap? = withContext(Dispatchers.IO) {
     if (sourcePath.isBlank() || !File(sourcePath).exists()) return@withContext null
-    runCatching {
-        val mmrCls = Class.forName("android.media.MediaMetadataRetriever")
-        val mmr = mmrCls.getDeclaredConstructor().newInstance()
-        try {
-            mmrCls.getMethod("setDataSource", String::class.java).invoke(mmr, sourcePath)
-            val us = (timeSec.coerceAtLeast(0.0) * 1_000_000.0).toLong()
-            val bmp = mmrCls.getMethod("getFrameAtTime", Long::class.javaPrimitiveType, Int::class.javaPrimitiveType).invoke(mmr, us, 2) ?: return@runCatching null
-            val asImg = Class.forName("androidx.compose.ui.graphics.AndroidImageBitmap_androidKt").getMethod("asImageBitmap", Class.forName("android.graphics.Bitmap"))
-            return@withContext asImg.invoke(null, bmp) as? ImageBitmap
-        } finally { runCatching { mmrCls.getMethod("release").invoke(mmr) } }
+    val dec = videoFrameDecoder
+    if (dec == null) {
+        return@withContext runCatching {
+            val mmrCls = Class.forName("android.media.MediaMetadataRetriever")
+            val mmr = mmrCls.getDeclaredConstructor().newInstance()
+            try {
+                mmrCls.getMethod("setDataSource", String::class.java).invoke(mmr, sourcePath)
+                val us = (timeSec.coerceAtLeast(0.0) * 1_000_000.0).toLong()
+                val bmp = mmrCls.getMethod("getFrameAtTime", Long::class.javaPrimitiveType, Int::class.javaPrimitiveType).invoke(mmr, us, 2) ?: return@runCatching null
+                val asImg = Class.forName("androidx.compose.ui.graphics.AndroidImageBitmap_androidKt").getMethod("asImageBitmap", Class.forName("android.graphics.Bitmap"))
+                asImg.invoke(null, bmp) as? ImageBitmap
+            } finally { runCatching { mmrCls.getMethod("release").invoke(mmr) } }
+        }.getOrNull()
     }
-    val dec = videoFrameDecoder ?: return@withContext null
+    ensureDesktopFrameCache(sourcePath)
+    val dir = frameCacheDirFor(sourcePath)
+    val idx = (timeSec.coerceAtLeast(0.0) * 24.0).toInt() + 1
+    for (d in 0..12) {
+        val cand = File(dir, String.format(java.util.Locale.US, "f_%06d.jpg", (idx - d).coerceAtLeast(1)))
+        if (cand.exists() && cand.length() > 0L) {
+            val bmp = runCatching { dec(cand.readBytes()) }.getOrNull()
+            if (bmp != null) return@withContext bmp
+        }
+    }
     val ff = cachedFfmpegPath ?: return@withContext null
     runCatching {
-        val pb = ProcessBuilder(ff, "-v", "error", "-ss", String.format(java.util.Locale.US, "%.3f", timeSec.coerceAtLeast(0.0)), "-i", sourcePath, "-frames:v", "1", "-vf", "scale=640:-2", "-f", "image2pipe", "-vcodec", "png", "pipe:1")
+        val pb = ProcessBuilder(ff, "-v", "error", "-ss", String.format(java.util.Locale.US, "%.3f", timeSec.coerceAtLeast(0.0)), "-i", sourcePath, "-frames:v", "1", "-vf", "scale=512:-2", "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1")
         val proc = pb.start(); val bytes = proc.inputStream.readBytes(); proc.waitFor()
         if (bytes.isEmpty()) null else dec(bytes)
     }.getOrNull()
