@@ -304,13 +304,13 @@ fun BrowserPanel(ui: UiState, modifier: Modifier = Modifier) {
                                 .onGloballyPositioned { rowPos = it.positionInRoot() }
                                 .pointerInput(idx) {
                                     detectMouseDrag(
-                                        onStart = { o -> BrowserDrag.entry = Entry(name, "inst:$idx", false, Uri.EMPTY); BrowserDrag.pos = rowPos + o; ui.updateBrowserHover(BrowserDrag.pos, dragDens) },
+                                        onStart = { o -> BrowserDrag.entry = Entry(name, "inst:$idx", false, Uri.parse("")); BrowserDrag.pos = rowPos + o; ui.updateBrowserHover(BrowserDrag.pos, dragDens) },
                                         onEnd = { if (BrowserDrag.hoverTrack >= 0 || BrowserDrag.pos.x > rowPos.x + 100f * dragDens) loadInstNow(); BrowserDrag.entry = null; BrowserDrag.hoverTrack = -1; BrowserDrag.hoverBeat = -1f }
                                     ) { ch -> BrowserDrag.pos = rowPos + ch.position; ui.updateBrowserHover(BrowserDrag.pos, dragDens) }
                                 }
                                 .pointerInput(idx) {
                                     detectDragGesturesAfterLongPress(
-                                        onDragStart = { o -> BrowserDrag.entry = Entry(name, "inst:$idx", false, Uri.EMPTY); BrowserDrag.pos = rowPos + o; ui.updateBrowserHover(BrowserDrag.pos, dragDens) },
+                                        onDragStart = { o -> BrowserDrag.entry = Entry(name, "inst:$idx", false, Uri.parse("")); BrowserDrag.pos = rowPos + o; ui.updateBrowserHover(BrowserDrag.pos, dragDens) },
                                         onDragEnd = { if (BrowserDrag.hoverTrack >= 0 || BrowserDrag.pos.x > rowPos.x + 100f * dragDens) loadInstNow(); BrowserDrag.entry = null; BrowserDrag.hoverTrack = -1; BrowserDrag.hoverBeat = -1f },
                                         onDragCancel = { BrowserDrag.entry = null; BrowserDrag.hoverTrack = -1; BrowserDrag.hoverBeat = -1f }
                                     ) { ch, _ -> ch.consume(); BrowserDrag.pos = rowPos + ch.position; ui.updateBrowserHover(BrowserDrag.pos, dragDens) }
@@ -335,13 +335,13 @@ fun BrowserPanel(ui: UiState, modifier: Modifier = Modifier) {
                                 .onGloballyPositioned { rowPos = it.positionInRoot() }
                                 .pointerInput(idx) {
                                     detectMouseDrag(
-                                        onStart = { o -> BrowserDrag.entry = Entry(name, "fx:$idx", false, Uri.EMPTY); BrowserDrag.pos = rowPos + o; ui.updateBrowserHover(BrowserDrag.pos, dragDens) },
+                                        onStart = { o -> BrowserDrag.entry = Entry(name, "fx:$idx", false, Uri.parse("")); BrowserDrag.pos = rowPos + o; ui.updateBrowserHover(BrowserDrag.pos, dragDens) },
                                         onEnd = { if (BrowserDrag.hoverTrack >= 0 || BrowserDrag.pos.x > rowPos.x + 100f * dragDens) loadFxNow(); BrowserDrag.entry = null; BrowserDrag.hoverTrack = -1; BrowserDrag.hoverBeat = -1f }
                                     ) { ch -> BrowserDrag.pos = rowPos + ch.position; ui.updateBrowserHover(BrowserDrag.pos, dragDens) }
                                 }
                                 .pointerInput(idx) {
                                     detectDragGesturesAfterLongPress(
-                                        onDragStart = { o -> BrowserDrag.entry = Entry(name, "fx:$idx", false, Uri.EMPTY); BrowserDrag.pos = rowPos + o; ui.updateBrowserHover(BrowserDrag.pos, dragDens) },
+                                        onDragStart = { o -> BrowserDrag.entry = Entry(name, "fx:$idx", false, Uri.parse("")); BrowserDrag.pos = rowPos + o; ui.updateBrowserHover(BrowserDrag.pos, dragDens) },
                                         onDragEnd = { if (BrowserDrag.hoverTrack >= 0 || BrowserDrag.pos.x > rowPos.x + 100f * dragDens) loadFxNow(); BrowserDrag.entry = null; BrowserDrag.hoverTrack = -1; BrowserDrag.hoverBeat = -1f },
                                         onDragCancel = { BrowserDrag.entry = null; BrowserDrag.hoverTrack = -1; BrowserDrag.hoverBeat = -1f }
                                     ) { ch, _ -> ch.consume(); BrowserDrag.pos = rowPos + ch.position; ui.updateBrowserHover(BrowserDrag.pos, dragDens) }
