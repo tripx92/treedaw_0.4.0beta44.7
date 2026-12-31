@@ -187,7 +187,7 @@ public:
         float cutHz = expMap(v(6), 60.f, 16000.f), bellAmt = v(7), reso = 0.7f + v(8) * 6.f;
         float chirpDepth = v(9), orbitWidth = v(14), outGain = v(15) * 0.65f;
         float tMerger = 0.03f + chirpMass * 1.65f;
-        float fSvf = clampf(2.f * std::sin(PI_F * cutHz / SR), 0.005f, 1.4f), qDamp = 1.f / reso;
+        float fSvf = clampf(2.f * std::sin(PI_F * cutHz / SR), 0.005f, 1.15f), qDamp = clampf(1.f / reso, 0.16f, 1.5f);
         float atk = 0.002f + v(10) * 1.2f, dec = 0.04f + v(11) * 2.5f, sus = v(12), rel = 0.03f + v(13) * 3.0f;
         GravFrame tf{}; float maxPk = 0.f;
 
@@ -236,9 +236,9 @@ public:
                     return acc * 0.25f;
                 };
                 float sL = sat4(rawL), sR = sat4(rawR);
-                // 2-pole SVF QNM Filter
-                x.lpL += fSvf * x.bpL; float hpL = sL - x.lpL - qDamp * x.bpL; x.bpL += fSvf * hpL;
-                x.lpR += fSvf * x.bpR; float hpR = sR - x.lpR - qDamp * x.bpR; x.bpR += fSvf * hpR;
+                // 2-pole SVF QNM Filter (stabilized)
+                x.lpL = clampf(x.lpL + fSvf * x.bpL, -4.f, 4.f); float hpL = sL - x.lpL - qDamp * x.bpL; x.bpL = clampf(x.bpL + fSvf * hpL, -4.f, 4.f);
+                x.lpR = clampf(x.lpR + fSvf * x.bpR, -4.f, 4.f); float hpR = sR - x.lpR - qDamp * x.bpR; x.bpR = clampf(x.bpR + fSvf * hpR, -4.f, 4.f);
                 float oL = x.lpL * eg * x.vel * outGain;
                 float oR = x.lpR * eg * x.vel * outGain;
                 // Space / Drone stereo feedback network
