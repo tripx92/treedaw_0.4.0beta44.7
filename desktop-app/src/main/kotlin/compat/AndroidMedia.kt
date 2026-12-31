@@ -28,7 +28,7 @@ class AudioTrack private constructor(private val rate: Int) {
     fun setVolume(v: Float) { vol = v }
     fun play() {
         val fmt = javax.sound.sampled.AudioFormat(rate.toFloat(), 16, 2, true, false)
-        line = AudioSystem.getSourceDataLine(fmt).also { it.open(fmt, 16384 * 2); it.start() }
+        line = runCatching { AudioSystem.getSourceDataLine(fmt).also { it.open(fmt, 16384 * 2); it.start() } }.getOrNull()
     }
     fun write(data: FloatArray, off: Int, n: Int, mode: Int): Int {
         val l = line ?: return 0; val b = ByteArray(n * 2); var k = 0
