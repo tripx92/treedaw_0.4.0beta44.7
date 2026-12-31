@@ -433,6 +433,11 @@ JF(jint, bounce2)(JNIEnv*, jobject, jint source, jint srcTrack, jint startScene,
     RenderJob j = makeJob(source, srcTrack, startScene, beats, tail, pre, true, 24, false, false); j.wrapTail = wrap;
     return gEngine->bounceToClip(j, dstTrack, dstSlot);
 }
+JF(jint, bounceDry)(JNIEnv*, jobject, jint source, jint srcTrack, jint startScene, jdouble beats, jdouble tail, jint dstTrack, jint dstSlot, jboolean wrap) {
+    if (!gEngine) return -1;
+    RenderJob j = makeJob(source, srcTrack, startScene, beats, tail, true, true, 24, false, false); j.wrapTail = wrap; j.dryClips = true;
+    return gEngine->bounceToClip(j, dstTrack, dstSlot);
+}
 
 // ---------------------------------------------------------------- Strudel / Arrangement
 #include "Strudel.h"

@@ -176,6 +176,7 @@ struct RenderJob {
     int sampleRate = 48000;  // частота файла экспорта: 48000 (как внутри) или 44100 (полифазный ресемплинг)
     bool dither = true, normalize = false;
     bool wrapTail = false;   // Bounce: хвост эффектов накладывается на начало петли (для зацикленных клипов)
+    bool dryClips = false;   // Consolidate: захват чистого выхода клипов/инструмента до FX и фейдера
 };
 
 class Engine {
@@ -310,7 +311,7 @@ private:
     // рендер
     std::atomic<bool> offline{false}, busy{false};
     std::mutex uiTabMtx; WTable* uiTab[MAX_TRACKS][WT_SLOTS] = {};   // пользовательские таблицы (копия ссылки для UI-графиков)
-    float* capOut = nullptr; int capTrack = -1; bool capPre = false; bool renderMaskOn = false; bool renderMask[MAX_TRACKS]; bool renderIgnoreMute = false;
+    float* capOut = nullptr; int capTrack = -1; bool capPre = false; bool capDry = false; bool renderMaskOn = false; bool renderMask[MAX_TRACKS]; bool renderIgnoreMute = false;
     float passOff = 0.f, passScale = 1.f;
     float capBufL[CHUNK], capBufR[CHUNK];
     // очереди

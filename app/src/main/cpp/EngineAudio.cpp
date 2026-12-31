@@ -301,6 +301,7 @@ void Engine::processTrack(int t, int n, const float* inL, const float* inR) {
     float pk = 0.f;
     for (int i = 0; i < n; i++) pk = std::max(pk, std::max(std::fabs(L[i]), std::fabs(Rr[i])));
     R.envF = pk > R.envF ? pk : R.envF * 0.93f;
+    if (t == capTrack && capDry) for (int i = 0; i < n; i++) { capBufL[i] = L[i]; capBufR[i] = Rr[i]; }
     if (!T.rackChains) {
         for (int s = 0; s < FX_SLOTS; s++) { if (T.fx[s] && T.fxOn[s]) {
                 FxCtx fx = fc;

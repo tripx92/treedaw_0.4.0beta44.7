@@ -108,38 +108,33 @@ int Engine::pollArrEvents(float* out, int maxEv) {
     return n;
 }
 
-// вызывается в аудио-потоке в начале чанка [b0, b1)
+// вызывается в аудио-потоке в начале чанка [b0, b1); поддерживает перекрытие клипов разной длины на одной дорожке (приоритет у более позднего start)
 void Engine::arrangementStep(double b0, double b1) {
     const Arr& A = *arr;
     bool jumped = arrPrev < 0.0 || std::fabs(b0 - arrPrev) > 1e-6;
-    for (int i = 0; i < A.nPlace; i++) {
-        const ArrPlace& p = A.pl[i];
-        int t = p.track; if (!trk[t].exists || clips[t][p.scene].type == 0 || arrTaken[t]) continue;
-        double end = (double)p.start + p.len;
-        if (jumped) {   // старт воспроизведения / перемотка: входим в клип, который сейчас «звучит» на таймлайне
-            if (b0 >= p.start - 1e-9 && b0 < end - 1e-9) {
+    for (int t = 0; t < MAX_TRACKS; t++) {
+        if (!trk[t].exists || trk[t].type == TT_GROUP || arrTaken[t]) continue;
+        int top = -1;
+        bool boundary = jumped;
+        for (int i = 0; i < A.nPlace; i++) {
+            const ArrPlace& p = A.pl[i];
+            if (p.track != t || clips[t][p.scene].type == 0) continue;
+            double end = (double)p.start + p.len;
+            if (!jumped && ((p.start >= b0 - 1e-9 && p.start < b1 - 1e-9) || (end > arrPrev - 1e-9 && end <= b0 + 1e-9))) boundary = true;
+            if (b0 >= p.start - 1e-9 && b0 < end - 1e-9) top = i;
+        }
+        if (top >= 0) {
+            const ArrPlace& p = A.pl[top];
+            if (boundary || rt[t].playing != p.scene) {
                 startClip(t, p.scene, LG_OFF);
                 double cl = std::max(0.25f, clips[t][p.scene].lenBeats);
-                rt[t].clipBeat = std::fmod(b0 - p.start + p.off, cl); rt[t].fadeIn = rt[t].clipBeat > 0 ? 1.f : 0.f;
+                double rel = std::max(0.0, b0 - (double)p.start);
+                rt[t].clipBeat = std::fmod(rel + (double)p.off, cl);
+                rt[t].rdPos = -1.0;
+                rt[t].fadeIn = (rel > 1e-5 || !p.fade) ? 1.f : 0.f;
             }
-        } else {
-            if (p.start >= b0 - 1e-9 && p.start < b1 - 1e-9) {
-                startClip(t, p.scene, LG_OFF);
-                if (p.off > 1e-6f) { rt[t].clipBeat = std::fmod((double)p.off, std::max(0.25f, clips[t][p.scene].lenBeats)); rt[t].fadeIn = p.fade ? 0.f : 1.f; }
-            }
-            else if (end > b0 + 1e-9 && end <= b1 + 1e-9 && rt[t].playing == p.scene) {
-                bool nextStarts = false;   // если сразу за этим клипом начинается другой на той же дорожке - не гасим
-                for (int k = 0; k < A.nPlace; k++) if (A.pl[k].track == t && std::fabs(A.pl[k].start - end) < 1e-4) nextStarts = true;
-                if (!nextStarts) stopNow(t);
-            }
-        }
-    }
-    if (jumped) {   // дорожки, которых нет на таймлайне в этой точке, замолкают
-        for (int t = 0; t < MAX_TRACKS; t++) {
-            if (!trk[t].exists || trk[t].type == TT_GROUP || rt[t].playing < 0 || arrTaken[t]) continue;
-            bool covered = false;
-            for (int i = 0; i < A.nPlace; i++) if (A.pl[i].track == t && b0 >= A.pl[i].start - 1e-9 && b0 < A.pl[i].start + A.pl[i].len - 1e-9) { covered = true; break; }
-            if (!covered) stopNow(t);
+        } else if (rt[t].playing >= 0) {
+            stopNow(t);
         }
     }
     arrPrev = b1;

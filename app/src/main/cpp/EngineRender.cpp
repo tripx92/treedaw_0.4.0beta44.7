@@ -84,7 +84,7 @@ long long Engine::renderCore(const RenderJob& job, const std::function<void(cons
     bool mask[MAX_TRACKS];
     renderMaskOn = job.source == 1 && job.srcTrack >= 0 && job.srcTrack < MAX_TRACKS && trk[job.srcTrack].exists;
     renderIgnoreMute = renderMaskOn && job.ignoreMute;
-    capTrack = renderMaskOn ? job.srcTrack : -1; capPre = job.preFader;
+    capTrack = renderMaskOn ? job.srcTrack : -1; capPre = job.preFader; capDry = renderMaskOn && job.dryClips;
     for (int t = 0; t < MAX_TRACKS; t++) {
         mask[t] = !renderMaskOn;
         if (renderMaskOn && trk[t].exists) { int p = t, g = 0; while (p >= 0 && g++ < 20) { if (p == job.srcTrack) { mask[t] = true; break; } p = trk[p].parent; } }
@@ -121,7 +121,7 @@ long long Engine::renderCore(const RenderJob& job, const std::function<void(cons
         for (int t = 0; t < MAX_TRACKS; t++) if (trk[t].exists) stopNow(t);
         while (tail > 0 && !cancel.load()) { int n = (int)std::min<long long>(B, tail); runFrames(tmp.data(), n, nullptr, 0); sink(renderMaskOn ? cap.data() : tmp.data(), n); total += n; tail -= n; }
     }
-    capOut = nullptr; capTrack = -1; renderMaskOn = false; renderIgnoreMute = false;
+    capOut = nullptr; capTrack = -1; capDry = false; renderMaskOn = false; renderIgnoreMute = false;
     arrOn = sArrOn; arrRec = sArrRec; arrPrev = sArrPrev;
     resetAllFx();
     for (int t = 0; t < MAX_TRACKS; t++) rt[t] = sv->rt[t];
@@ -167,6 +167,7 @@ int Engine::bounceToClip(const RenderJob& job, int dstTrack, int dstSlot) {
     ClipCfg* cfg = new ClipCfg();
     cfg->type = 1; cfg->sample = sd; cfg->lenBeats = (float)lenB; cfg->srcBpm = (float)(60.0 * lenB * SR / (double)refFr); cfg->warpMode = WM_COMPLEX;
     cmd(OP_CLIP_PUT, dstTrack, dstSlot, 0, 0, 0, cfg);
+    if (!busy.load()) { Cmd cm; while (cmds.pop(cm)) applyCmd(cm); }
     return (int)total;
 }
 
