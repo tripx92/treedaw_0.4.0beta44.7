@@ -183,6 +183,10 @@ object Native {
     external fun splitStems(t: Int, s: Int, dst: IntArray): Boolean
     external fun waveform(t: Int, s: Int, bins: Int, out: FloatArray): Int
     external fun waveformRange(t: Int, s: Int, from: Int, to: Int, bins: Int, out: FloatArray): Int
+    external fun gravScope(trk: Int, fxSlot: Int, out8: FloatArray): Boolean
+    external fun gravPresetName(idx: Int): String
+    external fun gravPresetBank(idx: Int): Int
+    external fun gravPresetCount(): Int
 
     fun c(op: Int, a: Int = 0, b: Int = 0, c: Int = 0, f1: Float = 0f, f2: Float = 0f) = cmd(op, a, b, c, f1, f2)
     fun trk(t: Int, param: Int, v: Float) = cmd(OP_TRK_SET, t, param, 0, v, 0f)

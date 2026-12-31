@@ -641,7 +641,7 @@ private fun FxCard(
     val isDragging = dragFrom == slot
     val isDropTarget = dragFrom >= 0 && !isDragging && posIdx == targetIdx
     val cardMod = Modifier
-        .width(if (type == 24) 480.dp else if (type == 22 || type == 23 || type == 25 || type == PRO_EQ_TYPE) 430.dp else if (type == 21) 384.dp else if (type == 26) 388.dp else if (type == 18) 372.dp else if (type >= 19) 352.dp else 284.dp)
+        .width(if (type == 24) 480.dp else if (type == 22 || type == 23 || type == 25 || type == 28 || type == PRO_EQ_TYPE) 430.dp else if (type == 21) 384.dp else if (type == 26) 388.dp else if (type == 18) 372.dp else if (type >= 19) 352.dp else 284.dp)
         .then(if (isDragging) Modifier.offset { androidx.compose.ui.unit.IntOffset((dragDx * 0.35f).roundToInt(), 0) } else Modifier)
         .then(if (isDropTarget) Modifier.border(2.dp, Pal.orange, RoundedCornerShape(3.dp)) else Modifier)
     DeviceCard(if (type < 0) "FX ${slot + 1}" else "", if (isDropTarget || isDragging) Pal.orange else if (type >= 0 && on) Pal.yellow else Pal.dim, cardMod, power = if (type >= 0) on else null, onPower = { ui.bypassFx(t, slot, !on) }, header = {
@@ -677,6 +677,7 @@ private fun FxCard(
         if (type == 24) LoopletPanel(ui, t, slot)
         if (type == 25) MbRackPanel(ui, t, slot)
         if (type == 26) { S4brPanel(ui, t, slot, p, bindCol, expanded = false); return@DeviceCard }
+        if (type == 28) { GravFxPanel(ui, t, slot, p, bindCol); return@DeviceCard }
         if (type == PRO_EQ_TYPE) ProEqMini(ui, t, slot)
         FxRichDisplay(ui, t, slot, type, p)
         val cModeCard = if (type == 1) t.cfg[fxExtIdx(slot, 6)].toInt().coerceIn(0, 2) else 0
@@ -1352,6 +1353,8 @@ private fun InstCard(ui: UiState, t: TrackUi) {
             VortexFull(ui, t) { full = false }
         } else if (t.instType == 12) {
             SlicerFull(ui, t) { full = false }
+        } else if (t.instType == 13) {
+            GravSynthFull(ui, t) { full = false }
         } else {
             WavetableFull(ui, t) { full = false }
         }
@@ -1364,11 +1367,12 @@ private fun InstCard(ui: UiState, t: TrackUi) {
         9 -> 446.dp
         11 -> 512.dp
         12 -> 500.dp
+        13 -> 512.dp
         else -> max(292, cols * 56 + 26).dp
     }
     DeviceCard(Names.inst.getOrElse(t.instType) { "Instrument" }, Pal.orange, Modifier.width(cardW), header = {
         Chooser(Names.inst, t.instType, { ui.setInstType(t, it) }, Modifier.width(116.dp))
-        if (t.instType == 5 || t.instType == 7 || t.instType == 11 || t.instType == 12) Btn("Expand ⤢", false, Modifier.width(78.dp).height(26.dp), Pal.green) { full = true }
+        if (t.instType == 5 || t.instType == 7 || t.instType == 11 || t.instType == 12 || t.instType == 13) Btn("Expand ⤢", false, Modifier.width(78.dp).height(26.dp), Pal.green) { full = true }
     }) {
         when (t.instType) {
             5 -> SamplerPanel(ui, t, bindCol)
@@ -1376,6 +1380,7 @@ private fun InstCard(ui: UiState, t: TrackUi) {
             9 -> GenomePanel(ui, t, bindCol)
             11 -> VortexPanel(ui, t, bindCol)
             12 -> SlicerPanel(ui, t, bindCol)
+            13 -> GravSynthPanel(ui, t, bindCol)
             else -> RichInstPanel(ui, t, bindCol)
         }
     }
