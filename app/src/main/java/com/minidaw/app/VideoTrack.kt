@@ -148,9 +148,9 @@ private fun probeVideoDurationSec(ctx: Context, uri: Uri?, sourcePath: String): 
         val mmrCls = Class.forName("android.media.MediaMetadataRetriever")
         val mmr = mmrCls.getDeclaredConstructor().newInstance()
         try {
-            if (sourcePath.isNotBlank() && File(sourcePath).exists()) mmrCls.getMethod("setDataSource", String::class.java).invoke(mmr, sourcePath)
-            else if (uri != null) mmrCls.getMethod("setDataSource", Context::class.java, Uri::class.java).invoke(mmr, ctx, uri)
-            else return@runCatching -1.0
+            if (sourcePath.isNotBlank() && File(sourcePath).exists()) { mmrCls.getMethod("setDataSource", String::class.java).invoke(mmr, sourcePath) }
+            else if (uri != null) { mmrCls.getMethod("setDataSource", Context::class.java, Uri::class.java).invoke(mmr, ctx, uri) }
+            else { return@runCatching -1.0 }
             val durStr = mmrCls.getMethod("extractMetadata", Int::class.javaPrimitiveType).invoke(mmr, 9) as? String
             val ms = durStr?.toLongOrNull() ?: -1L
             if (ms > 0L) return ms / 1000.0
