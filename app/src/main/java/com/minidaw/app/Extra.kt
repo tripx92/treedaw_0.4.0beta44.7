@@ -40,6 +40,7 @@ class ArrState {
     var autoMode by mutableIntStateOf(0)             // рисование автоматизации: 0 обычный, 1 Pencil, 2 Spray Can
     var autoFade by mutableStateOf(false)
     var lockEnvelopes by mutableStateOf(false)      // false: автоматизация едет вместе с клипами (как в Ableton Live)
+    var stretchEdge by mutableStateOf(false)        // режим Time Stretch при перетаскивании краёв клипа (Touch + Desktop)
     var punchOn by mutableStateOf(false); var punchIn by mutableFloatStateOf(0f); var punchOut by mutableFloatStateOf(16f)
     val cues = mutableStateListOf<Cue>()
     var follow by mutableStateOf(true)   // Follow: окно таймлайна идёт за playhead

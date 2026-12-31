@@ -212,6 +212,7 @@ fun ArrangeView(ui: UiState) {
             Btn("◀", false, Modifier.width(20.dp).height(22.dp)) { ui.arrNudgeSel(-1) }
             Btn("▶", false, Modifier.width(20.dp).height(22.dp)) { ui.arrNudgeSel(1) }
             Btn(if (a.lockEnvelopes) "🔒 Env" else "🔓 Env", !a.lockEnvelopes, Modifier.width(46.dp).height(22.dp), Pal.blue) { a.lockEnvelopes = !a.lockEnvelopes }
+            Btn("Stretch", a.stretchEdge, Modifier.width(46.dp).height(22.dp), Pal.green) { a.stretchEdge = !a.stretchEdge }
             Btn("Consolidate", false, Modifier.width(64.dp).height(22.dp), Pal.orange) { val t = ui.selectedTrack; if (t != null && !t.isGroup) ui.arrConsolidate(t, a.selPlace) }
             Btn("Bounce", false, Modifier.width(44.dp).height(22.dp), Pal.orange) { ui.dialog = "arrBounce" }
             Btn("Export", false, Modifier.width(42.dp).height(22.dp), Pal.orange) { ui.dialog = "exportArr" }
@@ -1017,24 +1018,57 @@ private fun PlaceBlock(ui: UiState, t: TrackUi, p: Place, dens: androidx.compose
                     }
                 }
         )
-        Box(Modifier.align(Alignment.CenterStart).width(8.dp).fillMaxHeight().background(if (hz == 1) Color.White.copy(alpha = 0.35f) else Color.Transparent).pointerInput(p, a.zoom) {
-            var s0 = 0f; var l0 = 0f; var o0 = 0f; var ax = 0f
-            detectDragGestures(onDragStart = { a.selPlace = p; s0 = p.start; l0 = p.len; o0 = p.off; ax = 0f }, onDragEnd = { ui.arrPush() }) { ch, d ->
-                ch.consume(); ax += d.x; val eb = s0 + l0; val ns = snap(s0 + ax / dens.density / a.zoom).coerceIn(0f, eb - minSt())
-                p.start = ns; p.len = eb - ns; p.off = max(0f, o0 + (ns - s0))
+        fun applyStretch(newLen: Float, origLen: Float, origSrcBpm: Float, origClipLen: Float, origNotes: FloatArray?) {
+            val c = clip ?: return
+            val ratio = (newLen / origLen.coerceAtLeast(0.125f)).coerceIn(0.125f, 8f)
+            if (c.type == 1) {
+                val curWarp = c.info.getOrNull(Native.C_WARP) ?: 0f
+                if (curWarp < 0.5f) ui.setClip(t, p.scene, Native.C_WARP, 2f)
+                ui.setClip(t, p.scene, Native.C_BPM, (origSrcBpm / ratio).coerceIn(20f, 999f))
+                ui.setClipLen(t, p.scene, (origClipLen * ratio).coerceAtLeast(0.25f))
+            } else if (c.type == 2 && origNotes != null) {
+                val cnt = origNotes.size / 9
+                val scaled = origNotes.copyOf()
+                for (k in 0 until cnt) { scaled[k * 9] *= ratio; scaled[k * 9 + 1] *= ratio }
+                Native.setClipNotes(t.id, p.scene, scaled, cnt, (origClipLen * ratio).coerceAtLeast(0.25f))
+                ui.setClipLen(t, p.scene, (origClipLen * ratio).coerceAtLeast(0.25f))
+            }
+        }
+        fun snapStretch(v: Float) = if (a.snap > 0f && !MouseMods.alt) (v / a.snap).roundToInt() * a.snap else v
+        Box(Modifier.align(Alignment.CenterStart).width(12.dp).fillMaxHeight().background(if (hz == 1) (if (MouseMods.shift || a.stretchEdge) Pal.green.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.35f)) else Color.Transparent).pointerInput(p, a.zoom, a.stretchEdge) {
+            var s0 = 0f; var l0 = 0f; var o0 = 0f; var ax = 0f; var bpm0 = 120f; var cl0 = 4f; var notes0: FloatArray? = null
+            detectDragGestures(onDragStart = {
+                a.selPlace = p; s0 = p.start; l0 = p.len; o0 = p.off; ax = 0f
+                bpm0 = clip?.srcBpm?.takeIf { it > 10f } ?: ui.bpm.toFloat(); cl0 = (clip?.lenBeats ?: l0).coerceAtLeast(0.25f)
+                notes0 = if (clip?.type == 2) FloatArray(512 * 9).let { buf -> val n = Native.getNotes(t.id, p.scene, buf).coerceIn(0, 512); buf.copyOf(n * 9) } else null
+            }, onDragEnd = { ui.arrPush() }) { ch, d ->
+                ch.consume(); ax += d.x; val eb = s0 + l0
+                val isStretch = MouseMods.shift || a.stretchEdge
+                val ns = (if (isStretch) snapStretch(s0 + ax / dens.density / a.zoom) else snap(s0 + ax / dens.density / a.zoom)).coerceIn(0f, eb - 0.125f)
+                val nl = eb - ns
+                p.start = ns; p.len = nl
+                if (isStretch) { applyStretch(nl, l0, bpm0, cl0, notes0) }
+                else { p.off = max(0f, o0 + (ns - s0)) }
             }
         })
-        Box(Modifier.align(Alignment.CenterEnd).width(8.dp).fillMaxHeight().background(if (hz == 2) Color.White.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.18f)).pointerInput(p, a.zoom) {
-            var l0 = 0f; var ax = 0f
-            detectDragGestures(onDragStart = { a.selPlace = p; l0 = p.len; ax = 0f }, onDragEnd = { ui.arrPush() }) { ch, d ->
-                ch.consume(); ax += d.x; var nl = snap(l0 + ax / dens.density / a.zoom)
-                if (MouseMods.ctrl && baseLen > 0.1f) {
-                    nl = max(1, (nl / baseLen).roundToInt()) * baseLen
-                } else if (!loopOn && clip?.type == 1) {
-                    val maxLen = max(minSt(), srcBeats - p.off)
-                    nl = nl.coerceAtMost(maxLen)
+        Box(Modifier.align(Alignment.CenterEnd).width(12.dp).fillMaxHeight().background(if (hz == 2) (if (MouseMods.shift || a.stretchEdge) Pal.green.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.35f)) else Color.Black.copy(alpha = 0.18f)).pointerInput(p, a.zoom, a.stretchEdge) {
+            var l0 = 0f; var ax = 0f; var bpm0 = 120f; var cl0 = 4f; var notes0: FloatArray? = null
+            detectDragGestures(onDragStart = {
+                a.selPlace = p; l0 = p.len; ax = 0f
+                bpm0 = clip?.srcBpm?.takeIf { it > 10f } ?: ui.bpm.toFloat(); cl0 = (clip?.lenBeats ?: l0).coerceAtLeast(0.25f)
+                notes0 = if (clip?.type == 2) FloatArray(512 * 9).let { buf -> val n = Native.getNotes(t.id, p.scene, buf).coerceIn(0, 512); buf.copyOf(n * 9) } else null
+            }, onDragEnd = { ui.arrPush() }) { ch, d ->
+                ch.consume(); ax += d.x
+                val isStretch = MouseMods.shift || a.stretchEdge
+                if (isStretch) {
+                    val nl = max(0.125f, snapStretch(l0 + ax / dens.density / a.zoom))
+                    p.len = nl; applyStretch(nl, l0, bpm0, cl0, notes0)
+                } else {
+                    var nl = snap(l0 + ax / dens.density / a.zoom)
+                    if (MouseMods.ctrl && baseLen > 0.1f) { nl = max(1, (nl / baseLen).roundToInt()) * baseLen }
+                    else if (!loopOn && clip?.type == 1) { nl = nl.coerceAtMost(max(minSt(), srcBeats - p.off)) }
+                    p.len = max(minSt(), nl)
                 }
-                p.len = max(minSt(), nl)
             }
         })
         androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
