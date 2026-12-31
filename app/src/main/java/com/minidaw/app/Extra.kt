@@ -757,19 +757,19 @@ fun UiState.arrConsolidate(t: TrackUi, p: Place? = null) {
     val isMidi = (srcClip?.type == 2) || (srcClip == null && t.type == 1)
     if (isMidi) {
         val merged = ArrayList<Float>()
-        val raw = FloatArray(512 * 4)
+        val raw = FloatArray(512 * 9)   // stride 9: сохраняем Probability / MPE заметок
         for (b in covering) {
             if (t.clips.getOrNull(b.scene) == null) continue
             val cnt = Native.getNotes(t.id, b.scene, raw)
             for (k in 0 until cnt) {
-                val ns = b.start + raw[k * 4] - b.off; val nl = raw[k * 4 + 1]
+                val ns = b.start + raw[k * 9] - b.off; val nl = raw[k * 9 + 1]
                 if (ns + nl > s0 + 1e-3f && ns < s1 - 1e-3f) {
                     val cs = maxOf(s0, ns) - s0; val ce = minOf(s1, ns + nl) - s0
-                    if (ce - cs > 0.01f) { merged.add(cs); merged.add(ce - cs); merged.add(raw[k * 4 + 2]); merged.add(raw[k * 4 + 3]) }
+                    if (ce - cs > 0.01f) { merged.add(cs); merged.add(ce - cs); for (q in 2 until 9) merged.add(raw[k * 9 + q]) }
                 }
             }
         }
-        Native.setClipNotes(t.id, free, merged.toFloatArray(), merged.size / 4, span)
+        Native.setClipNotes(t.id, free, merged.toFloatArray(), merged.size / 9, span)
         t.clips[free].name = (srcClip?.name?.ifEmpty { "MIDI" } ?: t.name.ifEmpty { "MIDI" }) + " [Cons]"
         arrTrimRange(t.id, s0, s1); arr.multi.clear()
         val np = Place(t.id, free, s0, span)
