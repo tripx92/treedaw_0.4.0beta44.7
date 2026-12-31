@@ -416,7 +416,7 @@ fun PianoRoll(ui: UiState, t: TrackUi, s: Int, readOnly: Boolean, modifier: Modi
                     drawContext.canvas.nativeCanvas.drawText(label, x0 + 6f * d, y + 12f * d, dark)
                 }
                 flag(fx(sB), 25f * d, Pal.orange, "▶", true); flag(fx(eB), 25f * d, Pal.red, "◀", false)
-                if (t.playing == s) { val pr = ui.snap[Native.SNAP_HDR + t.id * Native.SNAP_TRK + 4]; ui.tick; val x = fx(pr * len); drawLine(Pal.red, Offset(x, 0f), Offset(x, h), 2f) }
+                if (t.playing == s) { val pr = ui.prog(t.id); ui.frame; val x = fx(pr * len); drawLine(Pal.red, Offset(x, 0f), Offset(x, h), 2f) }
             }
             androidx.compose.material3.DropdownMenu(expanded = rulerMenuOpen, onDismissRequest = { rulerMenuOpen = false }) {
                 androidx.compose.material3.DropdownMenuItem(text = { Text(L("Set 1.1.1 Here (${bbsText(rulerMenuBeat)})", "Set 1.1.1 Here (${bbsText(rulerMenuBeat)})"), fontSize = 12.sp) }, onClick = {
@@ -735,7 +735,7 @@ fun PianoRoll(ui: UiState, t: TrackUi, s: Int, readOnly: Boolean, modifier: Modi
                 }
                 v.lasso?.let { drawRect(Pal.blue.copy(alpha = 0.2f), it.topLeft, it.size); drawRect(Pal.blue, it.topLeft, it.size, style = Stroke(2f)) }
                 if (ClipGrid.cursor >= 0f) { val cx = ClipGrid.cursor * v.bw - v.sx; if (cx in 0f..w) { drawLine(Color(0xFFFF5500), Offset(cx, 0f), Offset(cx, h), 2f); drawCircle(Color(0xFFFF5500), 4.5f * d, Offset(cx, 6f * d)) } }
-                if (t.playing == s) { val pr = ui.snap[Native.SNAP_HDR + t.id * Native.SNAP_TRK + 4]; ui.tick; val x = (pr * len) * v.bw - v.sx; drawLine(Pal.red, Offset(x, 0f), Offset(x, h), 2f) }
+                if (t.playing == s) { val pr = ui.prog(t.id); ui.frame; val x = (pr * len) * v.bw - v.sx; drawLine(Pal.red, Offset(x, 0f), Offset(x, h), 2f) }
             }
         }
         // ---- шторка Velocity (+ Velocity Range) и Probability (0..100%)

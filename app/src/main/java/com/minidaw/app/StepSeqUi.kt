@@ -172,8 +172,8 @@ fun StepSeqEditor(ui: UiState, t: TrackUi, s: Int, modifier: Modifier = Modifier
                         .pointerInput(li, mode, steps) { detectTapGestures(onTap = { o -> paintAt(o.x, o.y, size.height.toFloat(), true) }) }
                         .pointerInput(li, mode, steps) { detectDragGestures(onDragStart = { o -> paintAt(o.x, o.y, size.height.toFloat(), true) }) { ch, _ -> ch.consume(); paintAt(ch.position.x, ch.position.y, size.height.toFloat(), false) } }) {
                         rev   // перерисовка после правок
-                        ui.tick   // читаем здесь (в draw), чтобы 30 fps обновления перерисовывали только эту линию, а не всё дерево
-                        val curStep = if (playing) seqCurrentStep(ui.snap[Native.SNAP_HDR + t.id * Native.SNAP_TRK + 4] * max(0.25f, clip.lenBeats) + clip.info[4], data[b + 3].toInt(), steps, data[b + 2].toInt(), li, t.id) else -1
+                        if (playing) ui.frame else ui.tick   // читаем здесь (в draw), чтобы 30 fps обновления перерисовывали только эту линию, а не всё дерево
+                        val curStep = if (playing) seqCurrentStep(ui.prog(t.id) * max(0.25f, clip.lenBeats) + clip.info[4], data[b + 3].toInt(), steps, data[b + 2].toInt(), li, t.id) else -1
                         val w = cw * d; val h = size.height; val col = Pal.orange
                         for (st in 0 until steps) {
                             val x = st * w; val on = Seq.cellAt(data, li, st, Seq.F_ON) > 0.5f

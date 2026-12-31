@@ -146,7 +146,7 @@ private fun ArrangeOverviewBar(ui: UiState, vis: List<TrackUi>, hs: ScrollState,
                     drawRect(col.copy(alpha = 0.85f), Offset(x0, 2f + ti * rowH), Size(cw, (rowH - 1f).coerceAtLeast(1.5f)))
                 }
                 // Playhead
-                val phX = (ui.snap[0] / totalBeats) * w
+                ui.frame; val phX = (ui.phBeat / totalBeats) * w
                 drawLine(Pal.green, Offset(phX, 0f), Offset(phX, h), 1.5f)
                 // Рамка текущего окна просмотра
                 if (vw > 0 && a.zoom > 0f) {
@@ -364,7 +364,7 @@ fun ArrangeView(ui: UiState) {
                     }
                 }
                 Canvas(Modifier.width(totalW).fillMaxHeight()) {
-                    ui.tick; val ppb = a.zoom * dens.density; val x = ui.snap[0] * ppb
+                    ui.tick; val ppb = a.zoom * dens.density
                     if (a.loopOn && a.loopE > a.loopS) drawRect(Pal.orange.copy(alpha = 0.07f), Offset(a.loopS * ppb, 0f), Size((a.loopE - a.loopS) * ppb, size.height))
                     val rulerH = RULER.toPx(); val rowH = ROW.toPx(); val laneH = LANE_H.toPx()
                     if (a.selEnd > a.selStart + 1e-4f) {
@@ -406,6 +406,9 @@ fun ArrangeView(ui: UiState) {
                             y0 += hTr
                         }
                     }
+                }
+                Canvas(Modifier.width(totalW).fillMaxHeight()) {   // только плейхед: перерисовывается каждый кадр (60+ FPS), тяжёлый слой выше - 30 Гц
+                    ui.frame; val x = ui.phBeat * a.zoom * dens.density
                     drawLine(Pal.red, Offset(x, 0f), Offset(x, size.height), 2f)
                 }
             }
@@ -498,7 +501,7 @@ private fun ArrMiniMap(ui: UiState, vis: List<TrackUi>, hs: ScrollState, dens: a
         if (a.punchOn) drawRect(Pal.red.copy(alpha = 0.2f), Offset(a.punchIn / end * size.width, 0f), Size((a.punchOut - a.punchIn) / end * size.width, size.height))
         val vx0 = hs.value / (a.zoom * dens.density) / end * size.width
         drawRect(Color.White.copy(alpha = 0.25f), Offset(vx0, 0f), Size(max(10f, (hs.viewportSize / (a.zoom * dens.density)) / end * size.width), size.height))
-        val px = ui.snap[0] / end * size.width; drawLine(Pal.red, Offset(px, 0f), Offset(px, size.height), 1.5f)
+        ui.frame; val px = ui.phBeat / end * size.width; drawLine(Pal.red, Offset(px, 0f), Offset(px, size.height), 1.5f)
     }
 }
 
@@ -1393,7 +1396,7 @@ private fun PinnedRetMasterDock(ui: UiState, hs: ScrollState, showLauncher: Bool
                                 drawPath(pth, col, style = Stroke(1.8f))
                                 for (pt in pts) drawCircle(col, 4f, Offset(pt.beat * ppb, size.height * (1f - pt.v)))
                             }
-                            if (ui.playing && a.on) drawLine(Pal.green, Offset(ui.snap[0] * ppb, 0f), Offset(ui.snap[0] * ppb, size.height), 1.5f)
+                            if (ui.playing && a.on) { ui.frame; drawLine(Pal.green, Offset(ui.phBeat * ppb, 0f), Offset(ui.phBeat * ppb, size.height), 1.5f) }
                         }
                     }
                 }

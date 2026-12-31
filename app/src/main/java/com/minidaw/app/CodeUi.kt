@@ -129,7 +129,7 @@ fun SynthCodeView(ui: UiState) {
             val active by remember(t.id, s) { derivedStateOf {
                 ui.tick
                 if (t.playing != s || compiled.error.isNotEmpty() || clip.code != tv.text) emptyList<IntArray>() else {
-                    val pos = ui.snap[Native.SNAP_HDR + t.id * Native.SNAP_TRK + 4] * compiled.lenBeats
+                    val pos = ui.prog(t.id) * compiled.lenBeats
                     val out = ArrayList<IntArray>()
                     for (i in 0 until compiled.count) { val st = compiled.notes[i * 4]; val ln = maxOf(compiled.notes[i * 4 + 1], 0.25f); if (pos >= st && pos < st + ln) out.add(intArrayOf(compiled.spans[i * 2], compiled.spans[i * 2 + 1])) }
                     out
@@ -209,7 +209,7 @@ fun SynthCodeView(ui: UiState) {
                         var loP = if (isSlicer) 36f else 127f; var hiP = if (isSlicer) 43f else 0f
                         for (i in 0 until compiled.count) { val pt = compiled.notes[i * 4 + 2]; if (pt < loP) loP = pt; if (pt > hiP) hiP = pt }
                         val spanP = (hiP - loP).coerceAtLeast(if (isSlicer) 7f else 12f)
-                        val curPos = if (t.playing == s) ui.snap[Native.SNAP_HDR + t.id * Native.SNAP_TRK + 4] * L else -1f
+                        val curPos = if (t.playing == s) ui.prog(t.id) * L else -1f
                         for (i in 0 until compiled.count) {
                             val st = compiled.notes[i * 4]; val du = compiled.notes[i * 4 + 1].coerceAtLeast(0.12f); val pt = compiled.notes[i * 4 + 2]
                             val x0 = (st / L) * w; val nw = ((du / L) * w).coerceAtLeast(3f)

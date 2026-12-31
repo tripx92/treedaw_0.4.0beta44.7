@@ -448,7 +448,7 @@ private fun WaveEditor(ui: UiState, t: TrackUi, s: Int, clip: ClipUi, modifier: 
                 }
             }
         }) {
-            ui.tick
+            if (t.playing == s) ui.frame else ui.tick   // при воспроизведении - покадрово (плавный плейхед), иначе 30 Гц
             val W = size.width; val H = size.height; val top = rulerPx; val body = H - top - 6f; val mid = top + body / 2
             val vl = len / zoom; val ppb = W / vl
             val ms = clip.markers.toList().sortedBy { it.first }
@@ -550,7 +550,7 @@ private fun WaveEditor(ui: UiState, t: TrackUi, s: Int, clip: ClipUi, modifier: 
                 drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(ex, fy); lineTo(ex - fw, fy + fh / 2f); lineTo(ex, fy + fh); close() }, Pal.yellow)
                 drawLine(Pal.yellow, Offset(ex - 1.5f, top / 2f), Offset(ex - 1.5f, H - 6f), 3f)
             }
-            val pr = if (t.playing == s) ui.snap[Native.SNAP_HDR + t.id * Native.SNAP_TRK + 4] else -1f
+            val pr = if (t.playing == s) ui.prog(t.id) else -1f
             if (pr >= 0f) { val x = xOf(pr * len); if (x in 0f..W) drawLine(Pal.red, Offset(x, top), Offset(x, H - 6f), 2f) }
             // мини-карта: какая часть клипа сейчас в окне
             drawRect(Pal.dim.copy(alpha = 0.25f), Offset(0f, H - 5f), androidx.compose.ui.geometry.Size(W, 5f))
@@ -968,7 +968,7 @@ private fun Live11Inspector(ui: UiState, t: TrackUi, s: Int, clip: ClipUi, modif
     val stV = g(Native.C_START); val lenV = g(Native.C_LEN); val lsV = g(Native.C_LSTART); val loopOn = g(Native.C_LOOP) > 0.5f
     val tr = g(Native.C_TRANSPOSE); val dt = g(Native.C_DETUNE); val gn = g(Native.C_GAIN); val audio = clip.type == 1
     fun currentHere(): Float {
-        val pr = if (t.playing == s) ui.snap[Native.SNAP_HDR + t.id * Native.SNAP_TRK + 4] else -1f
+        val pr = if (t.playing == s) ui.prog(t.id) else -1f
         return if (ClipGrid.cursor >= 0f) ClipGrid.cursor else if (pr >= 0f) pr * max(0.25f, clip.lenBeats) else -1f
     }
     @Composable fun MiniSet(en: Boolean, onSet: (Float) -> Unit) {

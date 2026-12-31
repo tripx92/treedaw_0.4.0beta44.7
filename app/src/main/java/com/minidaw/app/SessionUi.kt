@@ -403,8 +403,8 @@ fun ClipSlot(ui: UiState, t: TrackUi, s: Int) {
                 // мини-волна внутри клипа (идея из присланных проектов): пройденная часть темнее
                 val peaks = if (clip.type == 1) remember(clip.info[3], clip.name) { FloatArray(WAVE_BINS * 2).also { Native.waveform(t.id, s, WAVE_BINS, it) } } else null
                 Canvas(Modifier.fillMaxSize()) {
-                    ui.tick
-                    val pr = if (t.playing == s) ui.snap[Native.SNAP_HDR + t.id * Native.SNAP_TRK + 4] else -1f
+                    if (t.playing == s) ui.frame else ui.tick
+                    val pr = if (t.playing == s) ui.prog(t.id) else -1f
                     if (peaks != null) {
                         val bw = size.width / WAVE_BINS
                         for (i in 0 until WAVE_BINS) {

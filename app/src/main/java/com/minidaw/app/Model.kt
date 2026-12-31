@@ -193,6 +193,29 @@ class UiState(val ctx: Context) {
     val snap = FloatArray(Native.SNAP_SIZE)
     val meters = FloatArray(Native.MAX_TRACKS * 2 + 8)
     var tick by mutableIntStateOf(0)
+    // Плавный плейхед: движок опрашивается ~30 Гц, а между снимками позиция экстраполируется по BPM на каждом кадре дисплея (withFrameNanos, только пока играет).
+    var frame by mutableLongStateOf(0L); var phBeat by mutableFloatStateOf(0f)
+    private var snapNs = System.nanoTime()
+    private fun dtSec(now: Long): Float = (min(now - snapNs, 200_000_000L).coerceAtLeast(0L)) / 1e9f
+    fun stepFrame(now: Long) {
+        val s0 = snap[0]; var tg = s0
+        if (playing) {
+            tg = s0 + dtSec(now) * snap[1] / 60f
+            val a = arr; if (a.on && a.loopOn && a.loopE > a.loopS && s0 < a.loopE && tg >= a.loopE) tg = a.loopE - 0.001f   // не вылетаем за конец петли до её срабатывания
+            if (tg < phBeat && phBeat - tg < 0.1f) tg = phBeat                                                          // дрожание опроса не откатывает линию назад
+        }
+        if (tg != phBeat) phBeat = tg
+        frame = now
+    }
+    /** Позиция в текущем клипе дорожки (0..1) с экстраполяцией между снимками движка. */
+    fun prog(id: Int): Float {
+        val raw = snap[Native.SNAP_HDR + id * Native.SNAP_TRK + 4]
+        if (!playing) return raw
+        val t = tracks.firstOrNull { it.id == id } ?: return raw
+        val pl = t.playing; if (pl < 0 || pl >= t.clips.size) return raw
+        val len = max(0.25f, t.clips[pl].lenBeats)
+        return min(raw + dtSec(System.nanoTime()) * snap[1] / 60f / len, 0.9999f).coerceAtLeast(raw.coerceAtMost(0.9999f))
+    }
     @set:JvmName("setBpmState") var bpm by mutableFloatStateOf(175f); var playing by mutableStateOf(false); var metro by mutableStateOf(false)
     var posText by mutableStateOf("1.1.1"); var cpu by mutableFloatStateOf(0f); var progress by mutableFloatStateOf(0f)
     var audioOk by mutableStateOf(true)
@@ -387,8 +410,9 @@ class UiState(val ctx: Context) {
 
     fun poll() {
         midi.sync()
-        Native.snapshot(snap)
+        Native.snapshot(snap); snapNs = System.nanoTime()
         val b = snap[0]
+        if (!playing && phBeat != b) phBeat = b
         val bar = floor(b / 4f).toInt() + 1; val bt = floor(b).toInt() % 4 + 1; val sx = floor((b - floor(b)) * 4f).toInt() + 1
         val txt = "$bar.$bt.$sx"; if (txt != posText) posText = txt
         if (playing != (snap[2] > 0.5f)) playing = snap[2] > 0.5f

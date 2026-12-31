@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /** Общий корень интерфейса (Android и Desktop). */
@@ -78,6 +79,12 @@ fun Root(ui: UiState) {
         if (open && skip) { ui.hud.selId = ui.selTrack; ui.hud.update() }
     }
 }
+    // Плавный плейхед: покадровый такт (withFrameNanos) крутится только пока играет транспорт - в паузе CPU не тратится.
+    LaunchedEffect(Unit) {
+        snapshotFlow { ui.playing }.collectLatest { p ->
+            if (p) { while (true) withFrameNanos { ui.stepFrame(System.nanoTime()) } } else ui.stepFrame(System.nanoTime())
+        }
+    }
     LaunchedEffect(ui.hudOpen, ui.hud.full) { Native.analyzerEnable(ui.hudOpen || ui.hud.full) }
     val narrowRoot = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 640
     LaunchedEffect(ui.showDetail) { if (ui.showDetail) {

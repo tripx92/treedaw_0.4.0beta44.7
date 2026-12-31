@@ -364,8 +364,8 @@ fun ClipEnvEditor(ui: UiState, t: TrackUi, s: Int, clip: ClipUi) {
                 }
                 lasso?.let { drawRect(Pal.blue.copy(alpha = 0.2f), it.topLeft, it.size); drawRect(Pal.blue, it.topLeft, it.size, style = Stroke(1.8f)) }
                 if (t.playing == s) {
-                    ui.tick
-                    val pr = ui.snap[Native.SNAP_HDR + t.id * Native.SNAP_TRK + 4].coerceIn(0f, 1f)
+                    ui.frame
+                    val pr = ui.prog(t.id).coerceIn(0f, 1f)
                     val px = pr * w; val py = vY(envAt(lane, pr * len))
                     drawLine(Pal.red, Offset(px, 0f), Offset(px, h), 2f)
                     drawCircle(Pal.red, 5f, Offset(px, py))
