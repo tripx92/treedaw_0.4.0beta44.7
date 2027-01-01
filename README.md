@@ -6,7 +6,7 @@
 ## Состав
 | Часть | Файлы |
 |---|---|
-| Ядро (общее) | `app/src/main/cpp/{DSP.h, Effects.h, Instruments.h, Engine.h, Engine.cpp, EngineAudio.cpp, EngineRender.cpp, Arrangement.cpp, Sections.cpp, Warp.h, Harmony.h, MidiTools.h, StepSeq.h, Analyzer.h, Stems.h, Strudel.h, VocalStrip.cpp, treedaw_api.cpp, Demo.cpp}` |
+| Ядро (общее) | `app/src/main/cpp/{DSP.h, Effects.h, Instruments.h, GravSynth.h, GravEngine.h, Engine.h, Engine.cpp, EngineAudio.cpp, EngineRender.cpp, Arrangement.cpp, Sections.cpp, Warp.h, Harmony.h, MidiTools.h, StepSeq.h, Analyzer.h, Stems.h, Strudel.h, VocalStrip.cpp, treedaw_api.cpp, Demo.cpp}` |
 | Android | `native-lib.cpp` (JNI + Oboe), `app/src/main/java/com/minidaw/app/*.kt`, Gradle, `.github/workflows/build-all.yml` |
 | Desktop | `desktop-app/` (Compose Desktop, `build.desktop.gradle.kts`), `desktop/CMakeLists.txt`, `desktop/main.cpp` (Dear ImGui / CLI) |
 
@@ -54,3 +54,19 @@ cmake -S desktop -B build-desktop -DTREEDAW_GUI=ON && cmake --build build-deskto
 
 ## Теория
 Модуль Harmony и теоретические уроки опираются на общеизвестную теорию тональной гармонии; тематический ориентир - M. Hewitt, "Harmony for Computer Musicians". Текст и примеры книги в проекте не используются.
+
+## Gravitational Wave Engine (`GravSynth` & `GravFX`)
+* **GravSynth (Instrument 13)**: C++20 General Relativity binary merger synthesizer (Post-Newtonian inspiral, ISCO plunge-merger, Kerr QNM ringdown 220/221/330/210, 4x oversampling) with **370 presets** across 6 banks and live `Compose Canvas` spacetime curvature + chirp telemetry.
+* **GravFX (Effect 28)**: Spacetime laser interferometer effect (`+` / `×` polarizations, Hermite fractional delay Doppler modulation, LFO & transient-triggered modes) with **50 presets** (**420 presets total**).
+
+---
+
+# TreeDAW (English Overview)
+
+Mobile & desktop DAW combining Session clip launching, modular routing & Next Actions, Strudel-style live coding, linear Arrangement, Video Track, and a shared C++20 audio engine (zero Android headers) targeting **Android APK** (JNI + Oboe + Jetpack Compose) and **Desktop** (Windows / Linux / macOS via Compose Desktop & miniaudio / Dear ImGui).
+
+## Key Capabilities
+* **Session & Arrangement**: 128-track engine, non-destructive `Consolidate` (`[Cons]`), overlap trimming, real-time clip `Time Stretch` (`Shift + Drag` on Desktop, `Stretch` button on Touch), clip envelopes, and 60+ FPS playhead extrapolation.
+* **Instruments (14) & Effects (29)**: Analog/Hybrid/Wavetable/FM/Vortex 4/Pure Sub/Pluck/Genome/Drum Kit/Drum Synth/Sampler/Super Slicer/**GravSynth (GR Black Hole Merger)**; EQ Eight, Studio EQ, Vocal Strip, Multi-FX/OTT, Looplet, Beat Repeat, MB/M-S Rack, S4BR, **GravFX (Spacetime Interferometer)**.
+* **Video Track**: Supports `.mp4`, `.mkv`, `.mov`, `.avi`, `.webm` with automatic audio extraction, 24 FPS frame cache, floating/fullscreen window, and `Sync: Arr / Free` scrubbing.
+* **Build & CI**: GitHub Actions (`.github/workflows/build-all.yml`) builds Android APK (`arm64-v8a`), Desktop Linux/Windows/macOS bundles, and runs 65 CTest host suites (`test-core`).
