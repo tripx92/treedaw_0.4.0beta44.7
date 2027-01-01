@@ -1,6 +1,6 @@
 // GravEngine.h - Gravitational Wave Engine: GravSynth (inst 13) + GravFX (fx 28) + 420 presets + telemetry
 #pragma once
-#include "Instruments.h"
+#include "GravSynth.h"
 #include "Effects.h"
 #include <atomic>
 #include <cstdio>
@@ -72,50 +72,38 @@ inline void gravFillSynthPreset(int idx, float p[16]) {
     uint32_t h = (uint32_t)(idx + 1) * 2654435761u;
     auto u = [&](int shift) { return ((h >> shift) & 255u) / 255.f; };
     float t = (idx % 70) / 69.f;
-    // p: [0]ChirpMass [1]KerrSpin [2]Ringdown [3]SpaceDrone [4]MergerSub [5]HorizonDrive [6]QnmFilter [7]QnmBell
-    //    [8]Reso [9]ChirpDepth [10]Atk [11]Dec [12]Sus [13]Rel [14]StereoOrbit [15]OutGain
+    // Claude GR p[0..15]: [0]MassRatio_q [1]KerrSpin [2]Ringdown [3]SpaceDrone [4]MergerSub [5]HorizonDrive
+    // [6]QnmFilter [7]QnmBell [8]Atk [9]Dec [10]Sus [11]Rel [12]OutGain [13]Bank [14]Preset [15]InspiralTime
     switch (bank) {
         case 0: // Binary Mergers (70): classic inspiral -> merger -> ringdown chirps
             p[0] = 0.25f + 0.65f * t; p[1] = 0.35f + 0.6f * u(8); p[2] = 0.35f + 0.45f * u(16);
             p[3] = 0.15f + 0.35f * u(4); p[4] = 0.45f + 0.45f * u(12); p[5] = 0.25f + 0.5f * t;
-            p[6] = 0.55f + 0.4f * u(20); p[7] = 0.25f + 0.45f * u(2); p[8] = 0.2f + 0.35f * u(6);
-            p[9] = 0.55f + 0.4f * t; p[10] = 0.01f + 0.08f * u(10); p[11] = 0.45f + 0.35f * u(14);
-            p[12] = 0.35f + 0.4f * u(18); p[13] = 0.35f + 0.35f * u(22); p[14] = 0.5f + 0.45f * u(3); p[15] = 0.72f;
+            p[6] = 0.55f + 0.4f * u(20); p[7] = 0.25f + 0.45f * u(2); p[8] = 0.01f + 0.08f * u(10); p[9] = 0.45f + 0.35f * u(14); p[10] = 0.35f + 0.4f * u(18); p[11] = 0.35f + 0.35f * u(22); p[12] = 0.72f; p[13] = 0.f; p[14] = (idx % 70) / 69.f; p[15] = 0.35f + 0.5f * t;
             break;
         case 1: // Event Horizon Bass (70): heavy gravitational 808s & sub basses
             p[0] = 0.12f + 0.28f * t; p[1] = 0.2f + 0.45f * u(8); p[2] = 0.45f + 0.4f * u(16);
             p[3] = 0.08f + 0.22f * u(4); p[4] = 0.75f + 0.25f * u(12); p[5] = 0.45f + 0.45f * t;
-            p[6] = 0.32f + 0.38f * u(20); p[7] = 0.1f + 0.25f * u(2); p[8] = 0.25f + 0.4f * u(6);
-            p[9] = 0.35f + 0.45f * t; p[10] = 0.005f + 0.02f * u(10); p[11] = 0.5f + 0.35f * u(14);
-            p[12] = 0.55f + 0.35f * u(18); p[13] = 0.3f + 0.3f * u(22); p[14] = 0.2f + 0.35f * u(3); p[15] = 0.76f;
+            p[6] = 0.32f + 0.38f * u(20); p[7] = 0.1f + 0.25f * u(2); p[8] = 0.005f + 0.02f * u(10); p[9] = 0.5f + 0.35f * u(14); p[10] = 0.55f + 0.35f * u(18); p[11] = 0.3f + 0.3f * u(22); p[12] = 0.76f; p[13] = 1.f/6.f; p[14] = ((idx-70) % 70) / 69.f; p[15] = 0.2f + 0.35f * t;
             break;
         case 2: // Cosmic Drones & Pads (70): deep space ambient pads & evolving drones
             p[0] = 0.65f + 0.32f * t; p[1] = 0.5f + 0.48f * u(8); p[2] = 0.75f + 0.23f * u(16);
             p[3] = 0.68f + 0.3f * t; p[4] = 0.3f + 0.35f * u(12); p[5] = 0.15f + 0.35f * u(24);
-            p[6] = 0.45f + 0.45f * u(20); p[7] = 0.35f + 0.45f * u(2); p[8] = 0.18f + 0.3f * u(6);
-            p[9] = 0.25f + 0.35f * u(1); p[10] = 0.25f + 0.45f * t; p[11] = 0.6f + 0.3f * u(14);
-            p[12] = 0.8f + 0.18f * u(18); p[13] = 0.65f + 0.3f * u(22); p[14] = 0.7f + 0.28f * u(3); p[15] = 0.68f;
+            p[6] = 0.45f + 0.45f * u(20); p[7] = 0.35f + 0.45f * u(2); p[8] = 0.25f + 0.45f * t; p[9] = 0.6f + 0.3f * u(14); p[10] = 0.8f + 0.18f * u(18); p[11] = 0.65f + 0.3f * u(22); p[12] = 0.68f; p[13] = 2.f/6.f; p[14] = ((idx-140) % 70) / 69.f; p[15] = 0.55f + 0.4f * t;
             break;
         case 3: // Spacetime Leads & Plucks (60): melodic leads, plucks & QNM bells
             p[0] = 0.08f + 0.25f * u(5); p[1] = 0.55f + 0.42f * t; p[2] = 0.3f + 0.45f * u(16);
             p[3] = 0.25f + 0.35f * u(4); p[4] = 0.2f + 0.35f * u(12); p[5] = 0.2f + 0.4f * u(24);
-            p[6] = 0.62f + 0.35f * u(20); p[7] = 0.45f + 0.5f * t; p[8] = 0.2f + 0.35f * u(6);
-            p[9] = 0.15f + 0.35f * u(1); p[10] = 0.005f + 0.05f * u(10); p[11] = 0.28f + 0.4f * u(14);
-            p[12] = 0.3f + 0.45f * u(18); p[13] = 0.25f + 0.35f * u(22); p[14] = 0.45f + 0.4f * u(3); p[15] = 0.72f;
+            p[6] = 0.62f + 0.35f * u(20); p[7] = 0.45f + 0.5f * t; p[8] = 0.005f + 0.05f * u(10); p[9] = 0.28f + 0.4f * u(14); p[10] = 0.3f + 0.45f * u(18); p[11] = 0.25f + 0.35f * u(22); p[12] = 0.72f; p[13] = 3.f/6.f; p[14] = ((idx-210) % 60) / 59.f; p[15] = 0.12f + 0.3f * u(1);
             break;
         case 4: // Relativistic FX & Risers (60): cinematic risers, drops & impacts
             p[0] = 0.55f + 0.43f * t; p[1] = 0.6f + 0.38f * u(8); p[2] = 0.55f + 0.4f * u(16);
             p[3] = 0.5f + 0.45f * u(4); p[4] = 0.55f + 0.42f * u(12); p[5] = 0.4f + 0.55f * t;
-            p[6] = 0.5f + 0.48f * u(20); p[7] = 0.4f + 0.55f * u(2); p[8] = 0.35f + 0.45f * u(6);
-            p[9] = 0.7f + 0.28f * t; p[10] = 0.05f + 0.35f * t; p[11] = 0.55f + 0.4f * u(14);
-            p[12] = 0.45f + 0.45f * u(18); p[13] = 0.5f + 0.45f * u(22); p[14] = 0.65f + 0.33f * u(3); p[15] = 0.70f;
+            p[6] = 0.5f + 0.48f * u(20); p[7] = 0.4f + 0.55f * u(2); p[8] = 0.05f + 0.35f * t; p[9] = 0.55f + 0.4f * u(14); p[10] = 0.45f + 0.45f * u(18); p[11] = 0.5f + 0.45f * u(22); p[12] = 0.70f; p[13] = 4.f/6.f; p[14] = ((idx-270) % 60) / 59.f; p[15] = 0.5f + 0.48f * t;
             break;
         default: // Gravitational Percussion (40): cosmic kicks, metallic snares & pulsars
             p[0] = 0.04f + 0.16f * t; p[1] = 0.45f + 0.5f * u(8); p[2] = 0.15f + 0.35f * u(16);
             p[3] = 0.1f + 0.25f * u(4); p[4] = 0.7f + 0.28f * u(12); p[5] = 0.5f + 0.45f * t;
-            p[6] = 0.45f + 0.5f * u(20); p[7] = 0.35f + 0.6f * u(2); p[8] = 0.25f + 0.4f * u(6);
-            p[9] = 0.65f + 0.33f * t; p[10] = 0.002f + 0.008f * u(10); p[11] = 0.16f + 0.28f * u(14);
-            p[12] = 0.05f + 0.15f * u(18); p[13] = 0.12f + 0.22f * u(22); p[14] = 0.25f + 0.45f * u(3); p[15] = 0.76f;
+            p[6] = 0.45f + 0.5f * u(20); p[7] = 0.35f + 0.6f * u(2); p[8] = 0.002f + 0.008f * u(10); p[9] = 0.16f + 0.28f * u(14); p[10] = 0.05f + 0.15f * u(18); p[11] = 0.12f + 0.22f * u(22); p[12] = 0.76f; p[13] = 5.f/6.f; p[14] = ((idx-330) % 40) / 39.f; p[15] = 0.05f + 0.22f * t;
             break;
     }
 }
@@ -135,135 +123,6 @@ inline void gravFillFxPreset(int fxIdx, float p[8]) {
     p[6] = 0.15f + 0.6f * u(12);
     p[7] = 0.45f + 0.5f * u(20);
 }
-
-class GravSynth : public Instrument {
-public:
-    static constexpr int VOICES = 8;
-    static constexpr int DLY_N = 4096;
-    struct Voice {
-        bool on = false, gate = false; int note = -1; float vel = 0.f; uint32_t age = 0;
-        double tSec = 0.0, ph = 0.0, phSub = 0.0, phBell = 0.0;
-        float fNote = 110.f, fCur = 110.f, mergerFlash = 0.f, subEnv = 0.f;
-        float lpL = 0.f, bpL = 0.f, lpR = 0.f, bpR = 0.f;
-        Adsr env;
-    };
-    Voice vs[VOICES];
-    uint32_t clock = 0;
-    int presetIdx = 0;
-    float spL[DLY_N] = {}, spR[DLY_N] = {};
-    int spWp = 0;
-    GravScope scope;
-
-    GravSynth() { type = 13; loadPreset(0); }
-    void loadPreset(int idx) {
-        presetIdx = std::max(0, std::min(GRAV_SYNTH_PRESETS - 1, idx));
-        gravFillSynthPreset(presetIdx, p);
-    }
-    void setExt(int id, float val) override {
-        if (id == 0) loadPreset((int)std::lround(val));
-    }
-    float getExt(int id) const override {
-        if (id == 0) return (float)presetIdx;
-        return 0.f;
-    }
-    void noteOn(int note, float vel) override {
-        int k = -1; uint32_t oldest = 0;
-        for (int i = 0; i < VOICES; i++) if (!vs[i].on) { k = i; break; }
-        if (k < 0) for (int i = 0; i < VOICES; i++) { uint32_t a = clock - vs[i].age; if (a >= oldest) { oldest = a; k = i; } }
-        Voice& x = vs[k];
-        x.on = true; x.gate = true; x.note = note; x.vel = clampf(vel, 0.05f, 1.f); x.age = ++clock;
-        x.tSec = 0.0; x.ph = 0.0; x.phSub = 0.0; x.phBell = 0.0;
-        x.fNote = midiToHz((float)note); x.fCur = x.fNote;
-        x.mergerFlash = 0.f; x.subEnv = 0.f;
-        x.lpL = x.bpL = x.lpR = x.bpR = 0.f;
-        x.env.on();
-    }
-    void noteOff(int note) override { for (auto& x : vs) if (x.on && x.gate && x.note == note) { x.gate = false; x.env.off(); } }
-    void allOff() override { for (auto& x : vs) { x.on = false; x.gate = false; } }
-
-    void render(float* l, float* r, int n, double) override {
-        float chirpMass = v(0), kerrSpin = v(1) * 0.998f, ringTime = 0.08f + v(2) * 3.5f;
-        float spaceAmt = v(3), subAmt = v(4), drive = 1.f + v(5) * 9.f;
-        float cutHz = expMap(v(6), 60.f, 16000.f), bellAmt = v(7), reso = 0.7f + v(8) * 6.f;
-        float chirpDepth = v(9), orbitWidth = v(14), outGain = v(15) * 0.65f;
-        float tMerger = 0.03f + chirpMass * 1.65f;
-        float fSvf = clampf(2.f * std::sin(PI_F * cutHz / SR), 0.005f, 1.15f), qDamp = clampf(1.f / reso, 0.16f, 1.5f);
-        float atk = 0.002f + v(10) * 1.2f, dec = 0.04f + v(11) * 2.5f, sus = v(12), rel = 0.03f + v(13) * 3.0f;
-        GravFrame tf{}; float maxPk = 0.f;
-
-        for (auto& x : vs) {
-            if (!x.on) continue;
-            x.env.set(atk, dec, sus, rel);
-            float fPeak = x.fNote * (1.f + 0.35f * kerrSpin);
-            float fStart = std::max(18.f, x.fNote * (1.f - 0.85f * chirpDepth));
-            float qnmRatio = 1.48f + 0.62f * kerrSpin;
-            for (int i = 0; i < n; i++) {
-                float eg = x.env.tick();
-                if (x.env.st == Adsr::IDLE) { x.on = false; break; }
-                double t = x.tSec; x.tSec += 1.0 / SR;
-                float instF = fPeak, ampQuad = 1.f, stage = 3.f, rad = 0.f;
-                if (t < tMerger) {
-                    stage = 1.f;
-                    float rem = (float)((tMerger - t) / tMerger);
-                    rad = clampf(rem, 0.f, 1.f);
-                    float chirpCurve = 1.f - std::pow(std::max(0.f, rem), 0.375f); // 3/8 Post-Newtonian law
-                    instF = fStart + (fPeak - fStart) * chirpCurve;
-                    ampQuad = std::pow(clampf(instF / std::max(1.f, fPeak), 0.05f, 1.f), 0.6667f);
-                    if (tMerger - t < 0.012) { stage = 2.f; x.mergerFlash = 1.f; x.subEnv = 1.f; }
-                } else {
-                    float dtR = (float)(t - tMerger);
-                    float qnmDecay = std::exp(-dtR / (ringTime * (0.6f + 0.8f * kerrSpin)));
-                    instF = fPeak + (x.fNote - fPeak) * (1.f - std::exp(-dtR * 18.f));
-                    ampQuad = 0.35f + 0.65f * qnmDecay;
-                    x.mergerFlash *= 0.9992f;
-                }
-                x.fCur = instF;
-                x.ph += TWO_PI_F * instF / SR; if (x.ph > TWO_PI_F * 1024.0) x.ph -= TWO_PI_F * 1024.0;
-                x.phSub += TWO_PI_F * (x.fNote * 0.5f) / SR; if (x.phSub > TWO_PI_F * 1024.0) x.phSub -= TWO_PI_F * 1024.0;
-                x.phBell += TWO_PI_F * (instF * qnmRatio) / SR; if (x.phBell > TWO_PI_F * 1024.0) x.phBell -= TWO_PI_F * 1024.0;
-
-                float hP = std::sin((float)x.ph) * ampQuad;
-                float hX = std::cos((float)x.ph) * ampQuad;
-                float bell = std::sin((float)x.phBell + 0.65f * bellAmt * hP) * bellAmt * 0.45f * ampQuad;
-                x.subEnv *= 0.99965f;
-                float sub = std::sin((float)x.phSub) * subAmt * (0.4f + 0.8f * x.subEnv);
-                float rawL = hP + bell + sub + hX * 0.35f * spaceAmt;
-                float rawR = (hP * (1.f - orbitWidth) + hX * orbitWidth) + bell * 0.92f + sub;
-                // 4x oversampled Horizon Drive saturation
-                auto sat4 = [&](float s) {
-                    float acc = 0.f;
-                    for (int k = 0; k < 4; k++) acc += std::tanh(s * drive);
-                    return acc * 0.25f;
-                };
-                float sL = sat4(rawL), sR = sat4(rawR);
-                // 2-pole SVF QNM Filter (stabilized)
-                x.lpL = clampf(x.lpL + fSvf * x.bpL, -4.f, 4.f); float hpL = sL - x.lpL - qDamp * x.bpL; x.bpL = clampf(x.bpL + fSvf * hpL, -4.f, 4.f);
-                x.lpR = clampf(x.lpR + fSvf * x.bpR, -4.f, 4.f); float hpR = sR - x.lpR - qDamp * x.bpR; x.bpR = clampf(x.bpR + fSvf * hpR, -4.f, 4.f);
-                float oL = x.lpL * eg * x.vel * outGain;
-                float oR = x.lpR * eg * x.vel * outGain;
-                // Space / Drone stereo feedback network
-                if (spaceAmt > 0.01f) {
-                    int r1 = (spWp - 1733) & (DLY_N - 1), r2 = (spWp - 2917) & (DLY_N - 1);
-                    float dL = spR[r1] * 0.62f * spaceAmt, dR = spL[r2] * 0.62f * spaceAmt;
-                    spL[spWp] = clampf(oL + dL, -1.f, 1.f); spR[spWp] = clampf(oR + dR, -1.f, 1.f);
-                    spWp = (spWp + 1) & (DLY_N - 1);
-                    oL += dL * 0.55f; oR += dR * 0.55f;
-                }
-                oL = clampf(oL, -0.98f, 0.98f); oR = clampf(oR, -0.98f, 0.98f);
-                l[i] += oL; r[i] += oR;
-                float pk = std::max(std::fabs(oL), std::fabs(oR));
-                if (pk >= maxPk) {
-                    maxPk = pk;
-                    tf.phase = (float)std::fmod(x.ph / TWO_PI_F, 1.0); tf.stage = stage;
-                    tf.hPlus = clampf(hP, -1.f, 1.f); tf.hCross = clampf(hX, -1.f, 1.f);
-                    tf.radius = rad; tf.angle = (float)std::fmod(x.ph, TWO_PI_F);
-                    tf.flash = clampf(x.mergerFlash, 0.f, 1.f); tf.level = clampf(pk, 0.f, 1.f);
-                }
-            }
-        }
-        scope.push(tf);
-    }
-};
 
 class GravFX : public Effect {
 public:
@@ -351,3 +210,5 @@ public:
 };
 
 }  // namespace mdaw
+
+namespace mdaw { inline void gravFillSynthPresetBridge(int idx, float* p) { gravFillSynthPreset(idx, p); } }
