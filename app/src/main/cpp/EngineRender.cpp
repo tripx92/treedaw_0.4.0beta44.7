@@ -94,10 +94,11 @@ long long Engine::renderCore(const RenderJob& job, const std::function<void(cons
     resetAllFx(); rng.seed(2024);
     for (int t = 0; t < MAX_TRACKS; t++) for (auto& m : trk[t].mod) { m.phase = 0; m.lastPh = 0; m.rng.seed(100 + t); }
     playing = true; lastQ = -1; lastBi = -1;
-    bool sArrOn = arrOn, sArrRec = arrRec; double sArrPrev = arrPrev;
+    bool sArrOn = arrOn, sArrRec = arrRec, sArrTaken[MAX_TRACKS]; double sArrPrev = arrPrev;
+    for (int t = 0; t < MAX_TRACKS; t++) sArrTaken[t] = arrTaken[t];
     if (job.startScene == -2) {   // экспорт диапазона Arrangement
         beat = arrExportStart.load(); arrOn = arr != nullptr; arrRec = false; arrPrev = -1.0;
-        for (int t = 0; t < MAX_TRACKS; t++) if (trk[t].exists) { stopNow(t); rt[t].recState = 0; rt[t].gPrev = 0.f; }
+        for (int t = 0; t < MAX_TRACKS; t++) { arrTaken[t] = false; if (trk[t].exists) { stopNow(t); rt[t].recState = 0; rt[t].gPrev = 0.f; } }
     }
     if (job.startScene >= 0) {
         beat = 0;
@@ -122,7 +123,7 @@ long long Engine::renderCore(const RenderJob& job, const std::function<void(cons
         while (tail > 0 && !cancel.load()) { int n = (int)std::min<long long>(B, tail); runFrames(tmp.data(), n, nullptr, 0); sink(renderMaskOn ? cap.data() : tmp.data(), n); total += n; tail -= n; }
     }
     capOut = nullptr; capTrack = -1; capDry = false; renderMaskOn = false; renderIgnoreMute = false;
-    arrOn = sArrOn; arrRec = sArrRec; arrPrev = sArrPrev;
+    arrOn = sArrOn; arrRec = sArrRec; arrPrev = sArrPrev; for (int t = 0; t < MAX_TRACKS; t++) arrTaken[t] = sArrTaken[t];
     resetAllFx();
     for (int t = 0; t < MAX_TRACKS; t++) rt[t] = sv->rt[t];
     beat = sv->beat; bpm = sv->bpm; playing = sv->playing; lastQ = sv->lastQ; lastBi = sv->lastBi;
