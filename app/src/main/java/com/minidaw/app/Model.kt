@@ -77,7 +77,7 @@ object Names {
         listOf("Volume"),
         listOf("Cutoff 1", "Reso 1", "Cutoff 2", "Reso 2", "Env2>Cut", "Osc1 Det", "Osc2 Det", "FM / CtrlA", "X-Comp", "Warm", "Attack", "Decay", "Sustain", "Release", "LFO Amt", "Volume"),
         listOf("Gate", "Tight", "Rnd Pitch", "Chance", "Pitch", "Grid", "Steps", "Volume"),
-        listOf("Chirp Mass", "Kerr Spin", "Ringdown", "Space Drone", "Merger Sub", "Horizon Drive", "QNM Filter", "QNM Bell", "Reso", "Chirp Depth", "Attack", "Decay", "Sustain", "Release", "Stereo Orbit", "Out Gain"))
+        listOf("Mass Ratio q", "Kerr Spin", "Ringdown", "Space Drone", "Merger Sub", "Horizon Drive", "QNM Filter", "QNM Bell", "Attack", "Decay", "Sustain", "Release", "Out Gain", "Bank", "Preset", "Inspiral Time"))
     val fxParams = listOf(
         listOf("Cutoff", "Reso", "Mode", "LFO Amt", "LFO Rate", "Drive", "Mix"), listOf("Thresh", "Ratio", "Attack", "Release", "Makeup", "Mix"),
         listOf("Low", "Mid", "Mid Freq", "Mid Q", "High", "Low Cut"), listOf("Drive", "Type", "Tone", "Output", "Mix"),

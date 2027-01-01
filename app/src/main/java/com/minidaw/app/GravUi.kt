@@ -18,84 +18,89 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.*
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val GRAV_SYNTH_BANKS = listOf("Binary Mergers", "Horizon Bass", "Cosmic Drones", "Spacetime Leads", "Relativistic FX", "Grav Perc")
+private val GRAV_SYNTH_BANKS = listOf(
+    "1. Binary Mergers", "2. Event Horizon Bass", "3. Cosmic Drones & Pads",
+    "4. Spacetime Plucks & Bells", "5. Relativistic Risers & Drops", "6. Gravitational Percussion"
+)
 private val GRAV_BANK_OFFSETS = intArrayOf(0, 70, 140, 210, 270, 330, 370)
 private fun cleanF(v: Float, fb: Float): Float = if (v.isFinite()) v else fb
 
+private fun gravParamFmt(i: Int, v: Float): String = when (i) {
+    0 -> String.format(java.util.Locale.US, "q=%.2f", 0.02f * (1f / 0.02f).pow(v))
+    1 -> String.format(java.util.Locale.US, "%.2f", v * 0.998f)
+    2 -> String.format(java.util.Locale.US, "%.2fs", 0.08f + v * 3.5f)
+    5 -> String.format(java.util.Locale.US, "%.1fx", 1f + v * 9f)
+    6 -> { val hz = 60f * (16000f / 60f).pow(v); if (hz >= 1000f) String.format(java.util.Locale.US, "%.1fk", hz / 1000f) else "${hz.roundToInt()}Hz" }
+    else -> "${(v * 100f).roundToInt()}%"
+}
+
 @Composable
-private fun GravSpacetimeCanvas(ui: UiState, trackId: Int, fxSlot: Int, modifier: Modifier = Modifier) {
+private fun GravDualDisplay(ui: UiState, trackId: Int, fxSlot: Int, chirpMass: Float, modifier: Modifier = Modifier) {
     val tele = remember { FloatArray(8) }
     ui.tick
     val ok = remember(ui.tick, trackId, fxSlot) { Native.gravScope(trackId, fxSlot, tele) }
     val stage = if (ok) cleanF(tele[1], 0f).roundToInt() else 0
-    val hP = if (ok) cleanF(tele[2], 0f).coerceIn(-1.2f, 1.2f) else 0.18f * sin(ui.tick * 0.08f)
-    val hX = if (ok) cleanF(tele[3], 0f).coerceIn(-1.2f, 1.2f) else 0.18f * cos(ui.tick * 0.08f)
+    val hP = if (ok) cleanF(tele[2], 0f).coerceIn(-1.2f, 1.2f) else 0.16f * sin(ui.tick * 0.08f)
+    val hX = if (ok) cleanF(tele[3], 0f).coerceIn(-1.2f, 1.2f) else 0.16f * cos(ui.tick * 0.08f)
     val rad = if (ok) cleanF(tele[4], 0.55f).coerceIn(0.05f, 1f) else 0.55f
     val ang = if (ok) cleanF(tele[5], 0f) else ui.tick * 0.09f
     val flash = if (ok) cleanF(tele[6], 0f).coerceIn(0f, 1f) else 0f
+    val borderCol = if (flash > 0.25f) Color(0xFFF97316) else Color(0xFF263859)
 
-    Box(modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF050811)).border(1.dp, if (flash > 0.25f) Color(0xFFF97316) else Color(0xFF263859), RoundedCornerShape(6.dp))) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = size.width; val h = size.height; val cx = w * 0.5f; val cy = h * 0.52f
-            drawRect(Brush.radialGradient(listOf(Color(0xFF101C36), Color(0xFF050811)), Offset(cx, cy), max(w, h) * 0.75f))
-            for (s in 0..27) {
-                val sx = ((s * 97 + 13) % 100) / 100f * w; val sy = ((s * 53 + 29) % 100) / 100f * h
-                drawCircle(Color.White.copy(alpha = 0.18f + (s % 4) * 0.12f), (1f + (s % 2)).dp.toPx() * 0.6f, Offset(sx, sy))
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.weight(1.15f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color(0xFF050811)).border(1.dp, borderCol, RoundedCornerShape(6.dp))) {
+            Canvas(Modifier.fillMaxSize()) {
+                val w = size.width; val h = size.height; val cx = w * 0.5f; val cy = h * 0.52f
+                val cols = 14; val rows = 8
+                fun warp(gx: Float, gy: Float): Offset {
+                    val dx = (gx - 0.5f) * 2f; val dy = (gy - 0.5f) * 2f
+                    val r2 = dx * dx + dy * dy + 0.06f
+                    val falloff = exp(-r2 * 1.3f)
+                    val wx = dx + (hP * dx + hX * dy) * 0.26f * falloff
+                    val wy = dy * 0.86f + (-hP * dy + hX * dx) * 0.26f * falloff + 0.2f * exp(-r2 * 2.2f) * (1f + flash * 0.8f)
+                    return Offset(cx + wx * w * 0.49f, cy + wy * h * 0.49f)
+                }
+                for (r in 0..rows) { val p = Path(); for (c in 0..cols) { val pt = warp(c.toFloat() / cols, r.toFloat() / rows); if (c == 0) p.moveTo(pt.x, pt.y) else p.lineTo(pt.x, pt.y) }; drawPath(p, Color(0xFF38BDF8).copy(alpha = if (r == rows / 2) 0.55f else 0.24f), style = Stroke(1.dp.toPx())) }
+                for (c in 0..cols) { val p = Path(); for (r in 0..rows) { val pt = warp(c.toFloat() / cols, r.toFloat() / rows); if (r == 0) p.moveTo(pt.x, pt.y) else p.lineTo(pt.x, pt.y) }; drawPath(p, Color(0xFF6366F1).copy(alpha = 0.24f), style = Stroke(1.dp.toPx())) }
+                val orbitR = min(w, h) * 0.35f * rad
+                val b1 = Offset(cx + cos(ang) * orbitR, cy + sin(ang) * orbitR * 0.78f)
+                val b2 = Offset(cx - cos(ang) * orbitR, cy - sin(ang) * orbitR * 0.78f)
+                drawCircle(Brush.radialGradient(listOf(Color(0xFFF97316).copy(alpha = (0.28f + flash * 0.55f).coerceIn(0f, 1f)), Color.Transparent), Offset(cx, cy), min(w, h) * 0.45f), min(w, h) * 0.45f, Offset(cx, cy))
+                val bhR = (4.5f + flash * 4f).dp.toPx()
+                drawCircle(Color(0xFFF97316).copy(alpha = 0.85f), bhR * 1.8f, b1); drawCircle(Color.Black, bhR, b1)
+                drawCircle(Color(0xFF38BDF8).copy(alpha = 0.85f), bhR * 1.8f, b2); drawCircle(Color.Black, bhR, b2)
             }
-            val cols = 18; val rows = 10
-            fun warp(gx: Float, gy: Float): Offset {
-                val dx = (gx - 0.5f) * 2f; val dy = (gy - 0.5f) * 2f
-                val r2 = dx * dx + dy * dy + 0.06f
-                val well = 0.22f * exp(-r2 * 2.2f) * (1f + flash * 0.8f)
-                val falloff = exp(-r2 * 1.3f)
-                val wx = dx + (hP * dx + hX * dy) * 0.26f * falloff
-                val wy = dy * 0.86f + (-hP * dy + hX * dx) * 0.26f * falloff + well
-                return Offset(cx + wx * w * 0.49f, cy + wy * h * 0.49f)
-            }
-            for (r in 0..rows) {
-                val path = Path(); val gy = r.toFloat() / rows
-                val cRow = if (r == rows / 2) Color(0xFF38BDF8).copy(alpha = 0.65f) else Color(0xFF3B82F6).copy(alpha = 0.30f)
-                for (c in 0..cols) { val pt = warp(c.toFloat() / cols, gy); if (c == 0) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y) }
-                drawPath(path, cRow, style = Stroke(if (r == rows / 2) 1.3.dp.toPx() else 0.9.dp.toPx()))
-            }
-            for (c in 0..cols) {
-                val path = Path(); val gx = c.toFloat() / cols
-                for (r in 0..rows) { val pt = warp(gx, r.toFloat() / rows); if (r == 0) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y) }
-                drawPath(path, Color(0xFF6366F1).copy(alpha = 0.28f), style = Stroke(0.9.dp.toPx()))
-            }
-            val orbitR = min(w, h) * 0.36f * rad
-            for (ring in 1..3) {
-                val rr = orbitR + ring * min(w, h) * 0.09f * (1f + abs(hP) * 0.25f)
-                drawCircle(Color(0xFF38BDF8).copy(alpha = (0.32f - ring * 0.08f).coerceAtLeast(0.05f)), rr, Offset(cx, cy), style = Stroke(1.dp.toPx()))
-            }
-            for (tr in 1..8) {
-                val aT = ang - tr * 0.24f; val rT = orbitR * (1f + tr * 0.03f)
-                val al = (0.55f - tr * 0.06f).coerceAtLeast(0.04f)
-                drawCircle(Color(0xFFF97316).copy(alpha = al), 2.5.dp.toPx(), Offset(cx + cos(aT) * rT, cy + sin(aT) * rT * 0.78f))
-                drawCircle(Color(0xFF38BDF8).copy(alpha = al), 2.5.dp.toPx(), Offset(cx - cos(aT) * rT, cy - sin(aT) * rT * 0.78f))
-            }
-            val b1 = Offset(cx + cos(ang) * orbitR, cy + sin(ang) * orbitR * 0.78f)
-            val b2 = Offset(cx - cos(ang) * orbitR, cy - sin(ang) * orbitR * 0.78f)
-            drawCircle(Brush.radialGradient(listOf(Color(0xFFF97316).copy(alpha = (0.28f + flash * 0.55f).coerceIn(0f, 1f)), Color.Transparent), Offset(cx, cy), min(w, h) * 0.45f), min(w, h) * 0.45f, Offset(cx, cy))
-            val bhR = (4.8f + flash * 4.5f).dp.toPx()
-            drawCircle(Color(0xFFF97316).copy(alpha = 0.85f), bhR * 1.9f, b1); drawCircle(Color.Black, bhR, b1)
-            drawCircle(Color(0xFF38BDF8).copy(alpha = 0.85f), bhR * 1.9f, b2); drawCircle(Color.Black, bhR, b2)
+            Text("h+ ${String.format(java.util.Locale.US, "%+.2f", hP)}  h× ${String.format(java.util.Locale.US, "%+.2f", hX)}", color = Color(0xFF94A3B8), fontSize = 8.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
         }
-        val badge = when { flash > 0.25f || stage == 2 -> "⚡ MERGER"; stage == 1 -> "● INSPIRAL"; stage == 3 -> "◈ RINGDOWN"; else -> "✦ SPACETIME" }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("h+ ${String.format(java.util.Locale.US, "%+.2f", hP)}  h× ${String.format(java.util.Locale.US, "%+.2f", hX)}", color = Color(0xFF94A3B8), fontSize = 8.sp)
-            Text(badge, color = if (flash > 0.25f || stage == 2) Color(0xFFF97316) else Color(0xFF38BDF8), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color(0xFF050811)).border(1.dp, borderCol, RoundedCornerShape(6.dp))) {
+            Canvas(Modifier.fillMaxSize()) {
+                val w = size.width; val h = size.height; val mid = h * 0.55f
+                val path = Path(); val steps = 64
+                for (i in 0..steps) {
+                    val u = i.toFloat() / steps
+                    val yv = if (u < 0.72f) {
+                        val rem = (0.72f - u) / 0.72f
+                        val env = (1f - rem).pow(0.67f)
+                        val freq = 3f + (18f + chirpMass * 16f) * (1f - rem.pow(0.375f))
+                        sin(u * freq * 3.14f + ang) * env * 0.78f
+                    } else {
+                        val dt = (u - 0.72f) / 0.28f
+                        sin((u * (21f + chirpMass * 16f)) * 3.14f + ang) * exp(-dt * 4.5f) * 0.78f
+                    }
+                    val px = u * w; val py = mid - yv * h * 0.36f
+                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                }
+                drawPath(path, Color(0xFFF97316), style = Stroke(1.6.dp.toPx()))
+            }
+            val stText = when { flash > 0.25f || stage == 2 -> "MERGER"; stage == 1 -> "INSPIRAL"; stage == 3 -> "RINGDOWN"; else -> "IDLE" }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("f(t) ∝ (t_c - t)^(-3/8)", color = Color(0xFF7DD3FC), fontSize = 8.sp)
+                Text(stText, color = if (stText == "MERGER") Color(0xFFF97316) else Color(0xFF94A3B8), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            }
         }
-    }
-}
-
-@Composable
-private fun GravSectionBox(title: String, accent: Color, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-    Column(modifier.background(Color(0xFF0B0F1A), RoundedCornerShape(5.dp)).border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(5.dp)).padding(horizontal = 5.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(title, color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, content = content)
     }
 }
 
@@ -104,38 +109,71 @@ internal fun GravSynthPanel(ui: UiState, t: TrackUi, bindCol: Color?, expanded: 
     var presetIdx by remember(t.id) { mutableIntStateOf(0) }
     val bank = remember(presetIdx) { Native.gravPresetBank(presetIdx).coerceIn(0, 5) }
     val presetName = remember(presetIdx) { Native.gravPresetName(presetIdx) }
+    var anchorStart by remember(t.id) { mutableStateOf(false) }
     fun selectPreset(idx: Int) {
         val clamped = idx.coerceIn(0, 369); presetIdx = clamped
-        Native.c(Native.OP_INST_SET, t.id, 16, 0, clamped.toFloat(), 0f)
-        ui.scope.launch { kotlinx.coroutines.delay(50); ui.refreshTrack(t) }
+        anchorStart = clamped in 270..369
+        Native.c(Native.OP_INST_SET, t.id, 18, 0, clamped.toFloat(), 0f)
+        ui.scope.launch { delay(50); ui.refreshTrack(t) }
     }
     val names = Names.instParams.getOrNull(13) ?: emptyList()
-    val kb = if (expanded) 46.dp else 36.dp
-    @Composable fun GKnob(i: Int, col: Color) {
-        val v = t.cfg[25 + i]
-        Knob(names.getOrElse(i) { "P$i" }, v, "${(v * 100f).roundToInt()}%", col, { ui.setInst(t, i, it) },
-            mods = ui.modsOn(t, 7, 0, i), bindColor = bindCol, bindDepth = if (ui.modBind >= 0) ui.routeDepth(t, ui.modBind, 7, 0, i) else 0f,
-            onBind = { d -> ui.bindRoute(t, ui.modBind, 7, 0, i, d) }, knob = kb)
-    }
+    val kb = if (expanded) 44.dp else 34.dp
     Column(Modifier.fillMaxWidth().background(Color(0xFF070A12), RoundedCornerShape(6.dp)).padding(6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Chooser(GRAV_SYNTH_BANKS, bank, { b -> selectPreset(GRAV_BANK_OFFSETS[b]) }, Modifier.width(126.dp))
-            Btn("◀", false, Modifier.size(22.dp), Pal.orange) { selectPreset(if (presetIdx > 0) presetIdx - 1 else 369) }
+            Text("🟠 GRAVITATIONAL WAVE ENGINE", color = Color(0xFFF97316), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Box(Modifier.background(Color(0xFF1E293B), RoundedCornerShape(3.dp)).padding(horizontal = 5.dp, vertical = 1.dp)) {
+                Text("STEREO + QNM + SUB", color = Color(0xFF7DD3FC), fontSize = 8.sp)
+            }
+            Spacer(Modifier.weight(1f))
+            Btn(if (anchorStart) "Anchor: Start" else "Anchor: Ring", anchorStart, Modifier.width(82.dp).height(22.dp), Color(0xFF38BDF8)) {
+                anchorStart = !anchorStart
+                Native.c(Native.OP_INST_SET, t.id, 16, 0, if (anchorStart) 1f else 0f, 0f)
+            }
+            Btn("⚡ MERGER", false, Modifier.width(74.dp).height(22.dp), Color(0xFFF97316)) {
+                ui.scope.launch {
+                    Native.c(Native.OP_NOTE_ON, t.id, 36, 0, 0.95f, 0f)
+                    delay(900)
+                    Native.c(Native.OP_NOTE_OFF, t.id, 36, 0, 0f, 0f)
+                }
+            }
+        }
+        for (bRow in 0..1) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                for (bCol in 0..2) {
+                    val bIdx = bRow * 3 + bCol
+                    Btn(GRAV_SYNTH_BANKS[bIdx], bank == bIdx, Modifier.weight(1f).height(20.dp), Color(0xFFF97316)) { selectPreset(GRAV_BANK_OFFSETS[bIdx]) }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Btn("<", false, Modifier.size(22.dp), Color(0xFFF97316)) { selectPreset(if (presetIdx > 0) presetIdx - 1 else 369) }
             Box(Modifier.weight(1f).height(22.dp).background(Color(0xFF101726), RoundedCornerShape(3.dp)).border(1.dp, Color(0xFF263859), RoundedCornerShape(3.dp)).padding(horizontal = 6.dp), contentAlignment = Alignment.CenterStart) {
-                Text("${presetIdx + 1}/370 · $presetName", color = Color(0xFFE2E8F0), fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${String.format(java.util.Locale.US, "%03d", presetIdx + 1)} / 370  ·  $presetName", color = Color(0xFFE2E8F0), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Btn("▶", false, Modifier.size(22.dp), Pal.orange) { selectPreset((presetIdx + 1) % 370) }
+            Btn(">", false, Modifier.size(22.dp), Color(0xFFF97316)) { selectPreset((presetIdx + 1) % 370) }
         }
-        GravSpacetimeCanvas(ui, t.id, -1, Modifier.fillMaxWidth().height(if (expanded) 150.dp else 76.dp))
-        GravSectionBox("GRAVITATIONAL CORE", Color(0xFFF97316), Modifier.fillMaxWidth()) {
-            for (i in 0..5) GKnob(i, Color(0xFFF97316))
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            GravSectionBox("QNM RESONATOR", Color(0xFF38BDF8), Modifier.weight(4f)) {
-                for (i in 6..9) GKnob(i, Color(0xFF38BDF8))
+        GravDualDisplay(ui, t.id, -1, t.cfg[25], Modifier.fillMaxWidth().height(if (expanded) 118.dp else 64.dp))
+        for (row in 0..1) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (col in 0..3) {
+                    val i = row * 4 + col; val v = t.cfg[25 + i]
+                    val colAcc = if (i < 6) Color(0xFFF97316) else Color(0xFF38BDF8)
+                    Box(Modifier.weight(1f).background(Color(0xFF0C1220), RoundedCornerShape(5.dp)).border(1.dp, colAcc.copy(alpha = 0.35f), RoundedCornerShape(5.dp)).padding(vertical = 3.dp), contentAlignment = Alignment.Center) {
+                        Knob(names.getOrElse(i) { "P$i" }, v, gravParamFmt(i, v), colAcc, { ui.setInst(t, i, it) },
+                            mods = ui.modsOn(t, 7, 0, i), bindColor = bindCol, bindDepth = if (ui.modBind >= 0) ui.routeDepth(t, ui.modBind, 7, 0, i) else 0f,
+                            onBind = { d -> ui.bindRoute(t, ui.modBind, 7, 0, i, d) }, knob = kb)
+                    }
+                }
             }
-            GravSectionBox("ENVELOPE & ORBIT", Color(0xFFA78BFA), Modifier.weight(6f)) {
-                for (i in 10..15) GKnob(i, Color(0xFFA78BFA))
+        }
+        if (expanded) {
+            Row(Modifier.fillMaxWidth().background(Color(0xFF0C1220), RoundedCornerShape(5.dp)).border(1.dp, Color(0xFFA78BFA).copy(alpha = 0.35f), RoundedCornerShape(5.dp)).padding(4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                for (i in listOf(8, 9, 10, 11, 15, 12)) {
+                    val v = t.cfg[25 + i]
+                    val lbl = names.getOrElse(i) { "P$i" }
+                    val txt = if (i == 15) String.format(java.util.Locale.US, "%.2fs", 0.15f * (8f / 0.15f).pow(v)) else "${(v * 100f).roundToInt()}%"
+                    Knob(lbl, v, txt, Color(0xFFA78BFA), { ui.setInst(t, i, it) }, knob = 38.dp)
+                }
             }
         }
     }
@@ -145,7 +183,7 @@ internal fun GravSynthPanel(ui: UiState, t: TrackUi, bindCol: Color?, expanded: 
 internal fun GravSynthFull(ui: UiState, t: TrackUi, onClose: () -> Unit) {
     val bindCol = if (ui.modBind >= 0) MOD_COLORS[ui.modBind] else null
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
-        Column(Modifier.width(820.dp).background(Color(0xFF070A12), RoundedCornerShape(10.dp)).border(1.5.dp, Color(0xFFF97316), RoundedCornerShape(10.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.width(780.dp).background(Color(0xFF070A12), RoundedCornerShape(10.dp)).border(1.5.dp, Color(0xFFF97316), RoundedCornerShape(10.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("✦ GRAVITATIONAL WAVE ENGINE · ${t.name}", color = Color(0xFFF97316), fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
                 Btn(L("Закрыть", "Close"), false, Modifier.width(72.dp).height(26.dp), Pal.orange) { onClose() }
@@ -162,25 +200,29 @@ internal fun GravFxPanel(ui: UiState, t: TrackUi, slot: Int, p: FloatArray, bind
     fun selectFxPreset(idx: Int) {
         val c = idx.coerceIn(0, 49); fxPreset = c
         Native.c(Native.OP_FX_EXT, t.id, slot, 0, c.toFloat(), 0f)
-        ui.scope.launch { kotlinx.coroutines.delay(50); ui.refreshTrack(t) }
+        ui.scope.launch { delay(50); ui.refreshTrack(t) }
     }
+    val names = Names.fxParams.getOrNull(28) ?: emptyList()
     Column(Modifier.fillMaxWidth().background(Color(0xFF070A12), RoundedCornerShape(6.dp)).padding(6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Btn("◀", false, Modifier.size(22.dp), Color(0xFF38BDF8)) { selectFxPreset(if (fxPreset > 0) fxPreset - 1 else 49) }
+            Btn("<", false, Modifier.size(22.dp), Color(0xFF38BDF8)) { selectFxPreset(if (fxPreset > 0) fxPreset - 1 else 49) }
             Box(Modifier.weight(1f).height(22.dp).background(Color(0xFF101726), RoundedCornerShape(3.dp)).border(1.dp, Color(0xFF263859), RoundedCornerShape(3.dp)).padding(horizontal = 6.dp), contentAlignment = Alignment.CenterStart) {
-                Text("GravFX ${fxPreset + 1}/50 · $presetName", color = Color(0xFFE2E8F0), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${String.format(java.util.Locale.US, "%02d", fxPreset + 1)}/50 · $presetName", color = Color(0xFFE2E8F0), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Btn("▶", false, Modifier.size(22.dp), Color(0xFF38BDF8)) { selectFxPreset((fxPreset + 1) % 50) }
+            Btn(">", false, Modifier.size(22.dp), Color(0xFF38BDF8)) { selectFxPreset((fxPreset + 1) % 50) }
             val trig = p[4] >= 0.5f
-            Btn(if (trig) "TRIG" else "LFO", trig, Modifier.width(44.dp).height(22.dp), Pal.orange) { ui.setFx(t, slot, 4, if (trig) 0f else 1f) }
+            Btn(if (trig) "TRIG" else "LFO", trig, Modifier.width(44.dp).height(22.dp), Color(0xFFF97316)) { ui.setFx(t, slot, 4, if (trig) 0f else 1f) }
         }
-        GravSpacetimeCanvas(ui, t.id, slot, Modifier.fillMaxWidth().height(64.dp))
-        GravSectionBox("LIGO SPACETIME INTERFEROMETER", Color(0xFF38BDF8), Modifier.fillMaxWidth()) {
-            val names = Names.fxParams.getOrNull(28) ?: emptyList()
-            for (i in 0..7) {
-                val v = p[i]; val lbl = names.getOrElse(i) { "P$i" }
-                val txt = if (i == 2) (if (v < 0.33f) "+ Plus" else if (v > 0.66f) "× Cross" else "+/× Mix") else "${(v * 100f).roundToInt()}%"
-                Knob(lbl, v, txt, Color(0xFF38BDF8), { ui.setFx(t, slot, i, it) }, knob = 36.dp)
+        GravDualDisplay(ui, t.id, slot, p[0], Modifier.fillMaxWidth().height(56.dp))
+        for (row in 0..1) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (col in 0..3) {
+                    val i = row * 4 + col; val v = p[i]; val lbl = names.getOrElse(i) { "P$i" }
+                    val txt = if (i == 2) (if (v < 0.33f) "+ Plus" else if (v > 0.66f) "× Cross" else "+/×") else "${(v * 100f).roundToInt()}%"
+                    Box(Modifier.weight(1f).background(Color(0xFF0C1220), RoundedCornerShape(4.dp)).border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.3f), RoundedCornerShape(4.dp)).padding(vertical = 2.dp), contentAlignment = Alignment.Center) {
+                        Knob(lbl, v, txt, Color(0xFF38BDF8), { ui.setFx(t, slot, i, it) }, knob = 34.dp)
+                    }
+                }
             }
         }
     }

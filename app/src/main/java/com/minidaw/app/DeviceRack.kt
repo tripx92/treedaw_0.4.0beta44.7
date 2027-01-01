@@ -603,11 +603,12 @@ private fun FxExpandedDialog(ui: UiState, t: TrackUi, slot: Int, onClose: () -> 
             24 -> LoopletPanel(ui, t, slot)
             25 -> MbRackPanel(ui, t, slot)
             26 -> S4brPanel(ui, t, slot, p, null, expanded = true)
+            28 -> GravFxPanel(ui, t, slot, p, null)
             PRO_EQ_TYPE -> EqProPanel(ui, t, slot)
             else -> FxRichDisplay(ui, t, slot, type, p)
         }
         val cMode = if (type == 1) t.cfg[fxExtIdx(slot, 6)].toInt().coerceIn(0, 2) else 0
-        val names = if (type == PRO_EQ_TYPE) emptyList() else Names.fxParams.getOrNull(type) ?: emptyList()
+        val names = if (type == PRO_EQ_TYPE || type == 28) emptyList() else Names.fxParams.getOrNull(type) ?: emptyList()
         if (names.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (i in names.indices) {
