@@ -194,6 +194,9 @@ private fun AudioChainConnector(level: Float) {
 internal val LocalDispHeight = androidx.compose.runtime.compositionLocalOf { 84.dp }
 
 @Composable
+private val collapsedCards = mutableStateMapOf<String, Boolean>()
+
+@Composable
 private fun DeviceCard(
     title: String,
     accent: Color,
@@ -203,12 +206,21 @@ private fun DeviceCard(
     collapsible: Boolean = true,
     collapsed: Boolean = false,
     onToggleCollapse: (() -> Unit)? = null,
+    collapseKey: String = "",
     header: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit
 ) {
     var localCollapsed by remember(title) { mutableStateOf(false) }
-    val isCol = if (onToggleCollapse != null) collapsed else localCollapsed
-    val toggleCol = onToggleCollapse ?: { localCollapsed = !localCollapsed }
+    val isCol = when {
+        onToggleCollapse != null -> collapsed
+        collapseKey.isNotEmpty() -> collapsedCards[collapseKey] ?: false
+        else -> localCollapsed
+    }
+    val toggleCol = when {
+        onToggleCollapse != null -> onToggleCollapse
+        collapseKey.isNotEmpty() -> { { collapsedCards[collapseKey] = !(collapsedCards[collapseKey] ?: false) } }
+        else -> { { localCollapsed = !localCollapsed } }
+    }
 
     if (collapsible && isCol) {
         Column(
@@ -645,7 +657,7 @@ private fun FxCard(
         .width(if (type == 24) 480.dp else if (type == 22 || type == 23 || type == 25 || type == 28 || type == PRO_EQ_TYPE) 430.dp else if (type == 21) 384.dp else if (type == 26) 388.dp else if (type == 18) 372.dp else if (type >= 19) 352.dp else 284.dp)
         .then(if (isDragging) Modifier.offset { androidx.compose.ui.unit.IntOffset((dragDx * 0.35f).roundToInt(), 0) } else Modifier)
         .then(if (isDropTarget) Modifier.border(2.dp, Pal.orange, RoundedCornerShape(3.dp)) else Modifier)
-    DeviceCard(if (type < 0) "FX ${slot + 1}" else "", if (isDropTarget || isDragging) Pal.orange else if (type >= 0 && on) Pal.yellow else Pal.dim, cardMod, power = if (type >= 0) on else null, onPower = { ui.bypassFx(t, slot, !on) }, header = {
+    DeviceCard(if (type < 0) "FX ${slot + 1}" else "", if (isDropTarget || isDragging) Pal.orange else if (type >= 0 && on) Pal.yellow else Pal.dim, cardMod, power = if (type >= 0) on else null, onPower = { ui.bypassFx(t, slot, !on) }, collapseKey = "${t.id}:fx:$slot", header = {
         if (type >= 0 && activeSlots.size > 1) {
             Box(
                 Modifier.height(22.dp).width(22.dp).background(if (isDragging) Pal.orange.copy(alpha = 0.25f) else Pal.panel2, RoundedCornerShape(2.dp))
@@ -1354,6 +1366,8 @@ private fun InstCard(ui: UiState, t: TrackUi) {
                     SamplerPanel(ui, t, bindCol, expanded = true)
                 }
             }
+        } else if (t.instType == 9) {
+            GenomeFull(ui, t) { full = false }
         } else if (t.instType == 11) {
             VortexFull(ui, t) { full = false }
         } else if (t.instType == 12) {
@@ -1375,14 +1389,15 @@ private fun InstCard(ui: UiState, t: TrackUi) {
         13 -> 512.dp
         else -> max(292, cols * 56 + 26).dp
     }
-    DeviceCard(Names.inst.getOrElse(t.instType) { "Instrument" }, Pal.orange, Modifier.width(cardW), header = {
+    DeviceCard(Names.inst.getOrElse(t.instType) { "Instrument" }, Pal.orange, Modifier.width(cardW), collapseKey = "${t.id}:inst", header = {
         Chooser(Names.inst, t.instType, { ui.setInstType(t, it) }, Modifier.width(116.dp))
-        if (t.instType == 5 || t.instType == 7 || t.instType == 11 || t.instType == 12 || t.instType == 13) Btn("Expand ⤢", false, Modifier.width(78.dp).height(26.dp), Pal.green) { full = true }
+        if (t.instType == 5 || t.instType == 7 || t.instType == 9 || t.instType == 11 || t.instType == 12 || t.instType == 13) Btn("Expand ⤢", false, Modifier.width(78.dp).height(26.dp), Pal.green) { full = true }
     }) {
         when (t.instType) {
             5 -> SamplerPanel(ui, t, bindCol)
             7 -> WavetableMiniPanel(ui, t, bindCol)
-            9 -> GenomePanel(ui, t, bindCol)
+            9 -> GenomePanel(ui, t)
+            11 -> VortexPanel(ui, t, bindCol)
             11 -> VortexPanel(ui, t, bindCol)
             12 -> SlicerPanel(ui, t, bindCol)
             13 -> GravSynthPanel(ui, t, bindCol)

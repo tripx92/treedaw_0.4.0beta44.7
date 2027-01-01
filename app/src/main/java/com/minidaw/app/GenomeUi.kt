@@ -42,7 +42,9 @@ private fun noteName(n: Int) = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G",
 fun GenomePanel(ui: UiState, t: TrackUi) {
     val st = remember(t.id) { GnState() }
     LaunchedEffect(t.id) { ui.refreshExt(t) }
-    val x = t.wtX
+    val extBuf = remember(t.id) { FloatArray(640) }
+    ui.tick
+    val x = if (Native.instExt(t.id, extBuf)) extBuf else t.wtX
     fun refresh() { ui.scope.launch { delay(60); ui.refreshExt(t) } }
     fun audition(k: Int) {   // прослушивание ветви (k >= 0) или семени (k = -1) нотой C4
         st.sel = k; ui.setExt(t, Gn.BRANCH, k.toFloat()); Native.c(Native.OP_NOTE_ON, t.id, 60, 100)
@@ -159,6 +161,26 @@ fun GenomePanel(ui: UiState, t: TrackUi) {
                     val h = st.hist; val mx = max(1e-3f, h.max()); val p = Path()
                     for (i in h.indices) { val px = size.width * i / (h.size - 1).coerceAtLeast(1); val py = size.height * (1f - 0.9f * h[i] / mx) - 2f; if (i == 0) p.moveTo(px, py) else p.lineTo(px, py) }
                     drawPath(p, Pal.green, style = Stroke(2f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun GenomeFull(ui: UiState, t: TrackUi, onClose: () -> Unit) {
+    val names = Names.instParams.getOrNull(9) ?: Gn.instParams
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+        Column(Modifier.width(780.dp).background(Color(0xFF060B13), RoundedCornerShape(10.dp)).border(1.5.dp, Color(0xFF10B981), RoundedCornerShape(10.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("🧬 GENOME BIO-ACOUSTIC ORGANISM · ${t.name}", color = Color(0xFF34D399), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Btn(L("Закрыть", "Close"), false, Modifier.width(72.dp).height(26.dp), Pal.orange) { onClose() }
+            }
+            GenomePanel(ui, t)
+            Row(Modifier.fillMaxWidth().background(Color(0xFF0A101D), RoundedCornerShape(6.dp)).border(1.dp, Color(0xFF10B981).copy(alpha = 0.35f), RoundedCornerShape(6.dp)).padding(6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                for (i in 0..4) {
+                    val v = t.cfg[25 + i]
+                    Knob(names.getOrElse(i) { "P$i" }, v, "${(v * 100f).roundToInt()}%", Color(0xFF34D399), { ui.setInst(t, i, it) }, knob = 44.dp, darkBg = true)
                 }
             }
         }

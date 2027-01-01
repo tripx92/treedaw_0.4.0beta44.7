@@ -135,10 +135,45 @@ fun UiState.browserRefresh() {
     val b = browser; val tree = b.tree ?: return; val cur = b.stack.lastOrNull() ?: return
     scope.launch { val l = withContext(Dispatchers.IO) { listDir(ctx, tree, cur.first) }; b.entries.clear(); b.entries.addAll(l) }
 }
-fun UiState.browserStopPreview() { val b = browser; b.job?.cancel(); b.job = null; runCatching { b.track?.stop(); b.track?.release() }; b.track = null; b.previewing = null }
+fun UiState.browserStopPreview() { val b = browser; b.job?.cancel(); b.job = null; runCatching { b.track?.stop(); b.track?.release() }; b.track = null; Native.c(Native.OP_ALL_OFF, -1, 0, 0); b.previewing = null }
 fun UiState.browserPreview(e: Entry) {
     val b = browser; if (b.previewing == e.docId) { browserStopPreview(); return }
     browserStopPreview(); b.previewing = e.docId
+    val ext = e.name.substringAfterLast('.', "").lowercase()
+    if (ext == "mid" || ext == "midi") {
+        b.job = scope.launch(Dispatchers.IO) {
+            val bytes = runCatching { ctx.contentResolver.openInputStream(e.uri)?.use { it.readBytes() } }.getOrNull()
+            val out = FloatArray(3 + 4 * 512)
+            val n = if (bytes != null) Native.midiParse(bytes, out) else -1
+            if (n <= 0) { withContext(Dispatchers.Main) { message = "Cannot preview ${e.name}"; b.previewing = null }; return@launch }
+            val tgt = withContext(Dispatchers.Main) { selectedTrack?.takeIf { it.isInst } ?: tracks.firstOrNull { it.isInst && !it.isGroup } }
+            if (tgt == null) { withContext(Dispatchers.Main) { message = L("Добавьте MIDI-дорожку для предпрослушивания .mid", "Add a MIDI track to preview .mid"); b.previewing = null }; return@launch }
+            data class Ev(val beat: Float, val on: Boolean, val pitch: Int, val vel: Int)
+            val evs = ArrayList<Ev>(n * 2)
+            for (i in 0 until n) {
+                val st = out[3 + i * 4]; val du = out[3 + i * 4 + 1].coerceAtLeast(0.05f)
+                val pt = out[3 + i * 4 + 2].toInt().coerceIn(0, 127); val vl = out[3 + i * 4 + 3].toInt().coerceIn(1, 127)
+                evs.add(Ev(st, true, pt, vl)); evs.add(Ev(st + du, false, pt, 0))
+            }
+            evs.sortWith(compareBy({ it.beat }, { it.on }))
+            val msPerBeat = 60000.0 / bpm.coerceAtLeast(20f)
+            var curB = 0f
+            try {
+                for (ev in evs) {
+                    if (!isActive) break
+                    val dt = ((ev.beat - curB) * msPerBeat).toLong()
+                    if (dt > 0) delay(dt)
+                    curB = ev.beat
+                    Native.c(if (ev.on) Native.OP_NOTE_ON else Native.OP_NOTE_OFF, tgt.id, ev.pitch, ev.vel)
+                }
+                delay(150)
+            } finally {
+                Native.c(Native.OP_ALL_OFF, tgt.id, 0, 0)
+                withContext(Dispatchers.Main) { if (b.previewing == e.docId) b.previewing = null }
+            }
+        }
+        return
+    }
     b.job = scope.launch(Dispatchers.IO) {
         val d = AudioDecoder.decode(ctx, e.uri, 40)
         if (d == null) { withContext(Dispatchers.Main) { message = "Cannot decode ${e.name}"; b.previewing = null }; return@launch }

@@ -767,9 +767,9 @@ fun UiState.arrConsolidate(t: TrackUi, p: Place? = null) {
         arr.places.add(np); arr.selPlace = np; arr.multi.add(np); arr.selStart = s0; arr.selEnd = s1; arrPush()
         message = L("Клипы объединены (Consolidate)", "Clips consolidated")
     } else {
-        if (busy || t.isGroup) return; busy = true
+        if (busy || t.isGroup) return; if (playing) stop(); busy = true
         scope.launch {
-            arrPushRaw(); kotlinx.coroutines.delay(60)
+            arrPushRaw(); kotlinx.coroutines.delay(80)
             Native.setArrExportStart(s0.toDouble())
             val r = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Native.bounceDry(1, t.id, -2, span.toDouble(), 0.0, t.id, free, false) } } catch (_: Throwable) { -9 }
             if (r < 0) { message = L("Consolidate не удался ($r)", "Consolidate failed ($r)"); busy = false; return@launch }
@@ -795,6 +795,7 @@ fun UiState.sessionConsolidate(t: TrackUi, scene: Int) {
     val len = clip.lenBeats
     if (clip.empty || len <= 0f) { message = L("Нет клипа для Consolidate", "No clip to consolidate"); return }
     val srcName = clip.name.ifBlank { t.name }
+    if (playing) stop()
     busy = true
     scope.launch {
         val newTrack = t.isInst

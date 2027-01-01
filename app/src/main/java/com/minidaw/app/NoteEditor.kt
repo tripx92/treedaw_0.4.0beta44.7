@@ -302,7 +302,7 @@ fun PianoRoll(ui: UiState, t: TrackUi, s: Int, readOnly: Boolean, modifier: Modi
         var rulerMenuOpen by remember(t.id, s) { mutableStateOf(false) }
         var rulerMenuBeat by remember(t.id, s) { mutableFloatStateOf(0f) }
         Row(Modifier.fillMaxWidth().height(44.dp)) {
-            Spacer(Modifier.width(34.dp))
+            Box(Modifier.width(42.dp).fillMaxHeight().background(Pal.panel2), contentAlignment = Alignment.Center) { Text(Notes.names[ui.keyRoot], color = Pal.orange, fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
             Box(Modifier.weight(1f).fillMaxHeight()) {
             Canvas(Modifier.fillMaxSize().background(Pal.panel)
                 .mouseButtons(
@@ -504,30 +504,71 @@ fun PianoRoll(ui: UiState, t: TrackUi, s: Int, readOnly: Boolean, modifier: Modi
         }
         // ---- клавиши + сетка нот
         Row(Modifier.weight(1f).fillMaxWidth()) {
-            Canvas(Modifier.width(34.dp).fillMaxHeight().pointerInput(Unit) {
+            var heldKey by remember(t.id) { mutableIntStateOf(-1) }
+            Canvas(Modifier.width(42.dp).fillMaxHeight().pointerInput(t.id) {
                 awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false); var lx = down.position.x; var ly = down.position.y
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var lx = down.position.x; var ly = down.position.y
+                    var zoomMode = false
+                    fun pitchAtY(y: Float): Int {
+                        val ri = v.rowAt(y).coerceIn(0, (v.rows.size - 1).coerceAtLeast(0))
+                        return v.rows.getOrElse(ri) { 60 }
+                    }
+                    fun playKey(np: Int) {
+                        if (np == heldKey) return
+                        if (heldKey >= 0) Native.c(Native.OP_NOTE_OFF, t.id, heldKey, 0)
+                        heldKey = np
+                        if (np >= 0) Native.c(Native.OP_NOTE_ON, t.id, np, 108)
+                    }
+                    playKey(pitchAtY(down.position.y))
                     val r = track(down.id) { p ->
                         val dx = p.x - lx; val dy = p.y - ly
-                        if (abs(dx) > 0.5f) {
+                        if (!zoomMode && abs(p.x - down.position.x) > 10f * v.dens && abs(p.x - down.position.x) > abs(p.y - down.position.y) * 1.3f) {
+                            zoomMode = true
+                            playKey(-1)
+                        }
+                        if (zoomMode) {
                             val anchorRow = (down.position.y + v.sy) / v.rh
                             val zf = kotlin.math.exp((dx / (60f * v.dens)).toDouble()).toFloat()
                             v.rh = (v.rh * zf).coerceIn(10f * v.dens, 36f * v.dens)
                             v.sy = anchorRow * v.rh - down.position.y
+                            v.sy -= dy
+                            v.clamp()
+                        } else {
+                            playKey(pitchAtY(p.y))
                         }
-                        v.sy -= dy; lx = p.x; ly = p.y; v.clamp()
-                    }; if (r == 1) pinch(v)
+                        lx = p.x; ly = p.y
+                    }
+                    if (heldKey >= 0) {
+                        val rel = heldKey
+                        heldKey = -1
+                        ui.scope.launch { delay(180); Native.c(Native.OP_NOTE_OFF, t.id, rel, 0) }
+                    }
+                    if (r == 1) pinch(v)
                 }
             }) {
-                v.rev; val d = v.dens
+                v.rev; val d = v.dens; val kw = size.width
                 for (ri in 0 until v.rows.size) {
                     val y = ri * v.rh - v.sy; if (y > size.height || y + v.rh < 0f) continue
                     val p = v.rows[ri]; val pc = p % 12
                     val black = pc in BLACK
-                    drawRect(if (black) Color(0xFF05070B) else Color(0xFFE4EDEF), Offset(0f, y), Size(size.width, v.rh)); drawRect(Pal.line, Offset(0f, y), Size(size.width, v.rh), style = Stroke(1f))
-                    if (pc == 0 || pc == ui.keyRoot || v.rh > 22f * d) drawContext.canvas.nativeCanvas.drawText(NOTE_NAMES[pc] + "${p / 12 - 1}", 3f * d, y + v.rh * 0.7f, if (black) keyLight else dark)
-                    if (v.inKey(p)) { val tonic = pc == ui.keyRoot; val bw2 = if (tonic) 7f * d else 5f * d
-                        drawRect(if (tonic) Pal.orange else Color(0xFF00C8FF), Offset(size.width - bw2, y + 1f), Size(bw2, max(2f, v.rh - 2f))) }
+                    val isHeld = p == heldKey
+                    // Ableton Live 11 двухъярусная клавиатура: белая подложка + чёрная клавиша на левых 62%
+                    drawRect(if (isHeld) Pal.orange else Color(0xFFECEFF1), Offset(0f, y), Size(kw, v.rh))
+                    if (black) {
+                        drawRect(if (isHeld) Color(0xFFFF6D00) else Color(0xFF1A1D22), Offset(0f, y), Size(kw * 0.62f, v.rh))
+                        drawLine(Color.Black.copy(alpha = 0.45f), Offset(kw * 0.62f, y + v.rh * 0.5f), Offset(kw, y + v.rh * 0.5f), 1f)
+                    }
+                    drawLine(Color(0xFF8C929A), Offset(0f, y + v.rh), Offset(kw, y + v.rh), 1f)
+                    drawLine(Color(0xFF60666E), Offset(kw - 1f, y), Offset(kw - 1f, y + v.rh), 1f)
+                    if (pc == 0 || pc == ui.keyRoot || v.rh > 21f * d) {
+                        val lblX = if (black && v.rh <= 21f * d) kw * 0.65f else 3f * d
+                        drawContext.canvas.nativeCanvas.drawText(NOTE_NAMES[pc] + "${p / 12 - 1}", lblX, y + v.rh * 0.72f, if (black && lblX < kw * 0.62f && !isHeld) keyLight else dark)
+                    }
+                    if (v.inKey(p)) {
+                        val tonic = pc == ui.keyRoot; val bw2 = if (tonic) 5f * d else 3.5f * d
+                        drawRect(if (tonic) Pal.orange else Color(0xFF00B8D4), Offset(kw - bw2 - 1f, y + 1f), Size(bw2, max(2f, v.rh - 2f)))
+                    }
                 }
             }
             val noteTapTime = remember { LongArray(1) { Long.MIN_VALUE / 2 } }
