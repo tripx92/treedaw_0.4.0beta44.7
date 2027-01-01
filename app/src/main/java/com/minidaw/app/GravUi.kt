@@ -26,6 +26,9 @@ private val GRAV_SYNTH_BANKS = listOf(
     "4. Spacetime Plucks & Bells", "5. Relativistic Risers & Drops", "6. Gravitational Percussion"
 )
 private val GRAV_BANK_OFFSETS = intArrayOf(0, 70, 140, 210, 270, 330, 370)
+private val gravSynthPresets = mutableStateMapOf<Int, Int>()
+private val gravSynthAnchors = mutableStateMapOf<Int, Boolean>()
+private val gravFxPresets = mutableStateMapOf<Long, Int>()
 private fun cleanF(v: Float, fb: Float): Float = if (v.isFinite()) v else fb
 
 private fun gravParamFmt(i: Int, v: Float): String = when (i) {
@@ -106,13 +109,14 @@ private fun GravDualDisplay(ui: UiState, trackId: Int, fxSlot: Int, chirpMass: F
 
 @Composable
 internal fun GravSynthPanel(ui: UiState, t: TrackUi, bindCol: Color?, expanded: Boolean = false) {
-    var presetIdx by remember(t.id) { mutableIntStateOf(0) }
+    val presetIdx = gravSynthPresets[t.id] ?: 0
     val bank = remember(presetIdx) { Native.gravPresetBank(presetIdx).coerceIn(0, 5) }
     val presetName = remember(presetIdx) { Native.gravPresetName(presetIdx) }
-    var anchorStart by remember(t.id) { mutableStateOf(false) }
+    val anchorStart = gravSynthAnchors[t.id] ?: false
     fun selectPreset(idx: Int) {
-        val clamped = idx.coerceIn(0, 369); presetIdx = clamped
-        anchorStart = clamped in 270..369
+        val clamped = idx.coerceIn(0, 369)
+        gravSynthPresets[t.id] = clamped
+        gravSynthAnchors[t.id] = clamped in 270..369
         Native.c(Native.OP_INST_SET, t.id, 18, 0, clamped.toFloat(), 0f)
         ui.scope.launch { delay(50); ui.refreshTrack(t) }
     }
@@ -126,8 +130,9 @@ internal fun GravSynthPanel(ui: UiState, t: TrackUi, bindCol: Color?, expanded: 
             }
             Spacer(Modifier.weight(1f))
             Btn(if (anchorStart) "Anchor: Start" else "Anchor: Ring", anchorStart, Modifier.width(82.dp).height(22.dp), Color(0xFF38BDF8)) {
-                anchorStart = !anchorStart
-                Native.c(Native.OP_INST_SET, t.id, 16, 0, if (anchorStart) 1f else 0f, 0f)
+                val next = !anchorStart
+                gravSynthAnchors[t.id] = next
+                Native.c(Native.OP_INST_SET, t.id, 16, 0, if (next) 1f else 0f, 0f)
             }
             Btn("⚡ MERGER", false, Modifier.width(74.dp).height(22.dp), Color(0xFFF97316)) {
                 ui.scope.launch {
@@ -195,10 +200,12 @@ internal fun GravSynthFull(ui: UiState, t: TrackUi, onClose: () -> Unit) {
 
 @Composable
 internal fun GravFxPanel(ui: UiState, t: TrackUi, slot: Int, p: FloatArray, bindCol: Color?) {
-    var fxPreset by remember(t.id, slot) { mutableIntStateOf(0) }
+    val fxKey = t.id.toLong() * 16L + slot
+    val fxPreset = gravFxPresets[fxKey] ?: 0
     val presetName = remember(fxPreset) { Native.gravPresetName(370 + fxPreset) }
     fun selectFxPreset(idx: Int) {
-        val c = idx.coerceIn(0, 49); fxPreset = c
+        val c = idx.coerceIn(0, 49)
+        gravFxPresets[fxKey] = c
         Native.c(Native.OP_FX_EXT, t.id, slot, 0, c.toFloat(), 0f)
         ui.scope.launch { delay(50); ui.refreshTrack(t) }
     }
