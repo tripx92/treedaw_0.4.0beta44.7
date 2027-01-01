@@ -70,7 +70,11 @@ private fun Strip(ui: UiState, t: TrackUi, number: Int) {
         }
         VFader(c[3], { ui.setTrack(t, Native.T_VOL, it) }, ui, t.id * 2, Modifier.weight(1f).fillMaxWidth())
         VolPlate(c[3], "Volume", { ui.setTrack(t, Native.T_VOL, it) }, Modifier.fillMaxWidth().height(20.dp))
-        if (!t.isGroup) DlyBox(ui, t, Modifier.fillMaxWidth().height(18.dp))
+        if (!t.isGroup) {
+            val sOnly = c[819] > 0.5f
+            Btn(if (sOnly) "Sends Only" else "→ Master", sOnly, Modifier.fillMaxWidth().height(16.dp), Pal.blue) { ui.setTrack(t, Native.T_SENDS_ONLY, if (sOnly) 0f else 1f) }
+            DlyBox(ui, t, Modifier.fillMaxWidth().height(18.dp))
+        }
     }
 }
 
@@ -78,7 +82,10 @@ private fun Strip(ui: UiState, t: TrackUi, number: Int) {
 private fun ReturnStrip(ui: UiState, r: Int) {
     val pc = ui.project
     StripFrame(if (r == 0) "A · Reverb" else "B · Delay", Pal.panel2, { ui.openBus(r) }) {
-        if (r == 0) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { PctKnob("Size", pc[4], Pal.blue, 0.5f) { ui.setRet(0, 1, it) }; PctKnob("Damp", pc[5], Pal.blue, 0.5f) { ui.setRet(0, 2, it) } }
+        if (r == 0) {
+            var sendAB by remember { mutableFloatStateOf(0f) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { PctKnob("Size", pc[4], Pal.blue, 0.5f) { ui.setRet(0, 1, it) }; PctKnob("Damp", pc[5], Pal.blue, 0.5f) { ui.setRet(0, 2, it) }; PctKnob("A→B", sendAB, Pal.orange, 0f) { sendAB = it; ui.setRet(0, 4, it) } }
+        }
         else {
             Chooser(listOf("1/16", "1/8", "1/8D", "1/4", "1/4D", "1/2", "1 Bar"), (pc[7] * 6.99f).toInt(), { ui.setRet(1, 1, (it + 0.5f) / 7f) }, Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { PctKnob("Fdbk", pc[8], Pal.blue, 0.4f) { ui.setRet(1, 2, it) }; PctKnob("Tone", pc[9], Pal.blue, 0.5f) { ui.setRet(1, 3, it) } }

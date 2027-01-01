@@ -324,7 +324,7 @@ fun BrowserPanel(ui: UiState, modifier: Modifier = Modifier) {
                     }
                 } else if (LiveBrowserState.selCategory == 6 && LiveBrowserState.selCollection < 0) {
                     LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
-                        items(Names.fx.mapIndexed { i, n -> i to n }.filter { b.query.isBlank() || it.second.contains(b.query, ignoreCase = true) }) { (idx, name) ->
+                        items(Names.activeFxTypes.map { i -> i to Names.fx[i] }.filter { b.query.isBlank() || it.second.contains(b.query, ignoreCase = true) }) { (idx, name) ->
                             var rowPos by remember(idx) { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
                             val dragDens = androidx.compose.ui.platform.LocalDensity.current.density
                             fun loadFxNow() {

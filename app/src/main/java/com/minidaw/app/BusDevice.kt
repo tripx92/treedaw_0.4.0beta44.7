@@ -45,6 +45,12 @@ fun BusDeviceView(ui: UiState, availH: androidx.compose.ui.unit.Dp = 0.dp) {
             Btn("A Reverb", b == 0, Modifier.width(84.dp).height(26.dp), Pal.retA) { ui.busSel = 0 }
             Btn("B Delay", b == 1, Modifier.width(84.dp).height(26.dp), Pal.retB) { ui.busSel = 1 }
             Btn("Master", b == 2, Modifier.width(84.dp).height(26.dp), Pal.master) { ui.busSel = 2; ui.busFocus = 0 }
+            Btn("+ Return FX", false, Modifier.width(86.dp).height(26.dp), Pal.green) {
+                val retIdx = ui.tracks.count { it.name.startsWith("Return ") }
+                val letter = ('C' + retIdx)
+                val rt = ui.addTrack(0, -1)
+                if (rt != null) { rt.name = "Return $letter"; ui.setTrack(rt, Native.T_SENDS_ONLY, 0f); ui.selTrack = rt.id; ui.busSel = -1 }
+            }
             Spacer(Modifier.weight(1f))
             Btn("✕", false, Modifier.width(34.dp).height(26.dp), Pal.red) { ui.busSel = -1 }
         }

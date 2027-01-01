@@ -166,7 +166,7 @@ internal fun GravSynthPanel(ui: UiState, t: TrackUi, bindCol: Color?, expanded: 
                     Box(Modifier.weight(1f).background(Color(0xFF0C1220), RoundedCornerShape(5.dp)).border(1.dp, colAcc.copy(alpha = 0.35f), RoundedCornerShape(5.dp)).padding(vertical = 3.dp), contentAlignment = Alignment.Center) {
                         Knob(names.getOrElse(i) { "P$i" }, v, gravParamFmt(i, v), colAcc, { ui.setInst(t, i, it) },
                             mods = ui.modsOn(t, 7, 0, i), bindColor = bindCol, bindDepth = if (ui.modBind >= 0) ui.routeDepth(t, ui.modBind, 7, 0, i) else 0f,
-                            onBind = { d -> ui.bindRoute(t, ui.modBind, 7, 0, i, d) }, knob = kb)
+                            onBind = { d -> ui.bindRoute(t, ui.modBind, 7, 0, i, d) }, knob = kb, darkBg = true)
                     }
                 }
             }
@@ -177,7 +177,7 @@ internal fun GravSynthPanel(ui: UiState, t: TrackUi, bindCol: Color?, expanded: 
                     val v = t.cfg[25 + i]
                     val lbl = names.getOrElse(i) { "P$i" }
                     val txt = if (i == 15) String.format(java.util.Locale.US, "%.2fs", 0.15f * (8f / 0.15f).pow(v)) else "${(v * 100f).roundToInt()}%"
-                    Knob(lbl, v, txt, Color(0xFFA78BFA), { ui.setInst(t, i, it) }, knob = 38.dp)
+                    Knob(lbl, v, txt, Color(0xFFA78BFA), { ui.setInst(t, i, it) }, knob = 38.dp, darkBg = true)
                 }
             }
         }
@@ -227,7 +227,7 @@ internal fun GravFxPanel(ui: UiState, t: TrackUi, slot: Int, p: FloatArray, bind
                     val i = row * 4 + col; val v = p[i]; val lbl = names.getOrElse(i) { "P$i" }
                     val txt = if (i == 2) (if (v < 0.33f) "+ Plus" else if (v > 0.66f) "× Cross" else "+/×") else "${(v * 100f).roundToInt()}%"
                     Box(Modifier.weight(1f).background(Color(0xFF0C1220), RoundedCornerShape(4.dp)).border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.3f), RoundedCornerShape(4.dp)).padding(vertical = 2.dp), contentAlignment = Alignment.Center) {
-                        Knob(lbl, v, txt, Color(0xFF38BDF8), { ui.setFx(t, slot, i, it) }, knob = 34.dp)
+                        Knob(lbl, v, txt, Color(0xFF38BDF8), { ui.setFx(t, slot, i, it) }, knob = 34.dp, darkBg = true)
                     }
                 }
             }

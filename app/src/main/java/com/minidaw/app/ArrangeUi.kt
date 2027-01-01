@@ -565,6 +565,7 @@ private fun Ruler(ui: UiState, totalW: androidx.compose.ui.unit.Dp, hs: ScrollSt
     var loopAnchor by remember { mutableFloatStateOf(0f) }
     var loopLen0 by remember { mutableFloatStateOf(4f) }
     var zoomBeat0 by remember { mutableFloatStateOf(0f) }
+    var dragCueIdx by remember { mutableIntStateOf(-1) }
     fun hitCue(x: Float): Cue? = a.cues.firstOrNull { kotlin.math.abs(it.beat * a.zoom * dens.density - x) < 14f * dens.density }
     fun inLoopRow(y: Float) = y > (RULER.value - 14f) * dens.density
     fun snapB(x: Float): Float { val g = if (a.snap > 0f) a.snap else 0.25f; return max(0f, ((x / dens.density / a.zoom) / g).roundToInt() * g) }
@@ -589,7 +590,7 @@ private fun Ruler(ui: UiState, totalW: androidx.compose.ui.unit.Dp, hs: ScrollSt
                     if (inLoopRow(o.y)) { if (a.loopE > a.loopS) { a.loopOn = !a.loopOn; ui.arrLoopPush() } }
                     else { val c = hitCue(o.x); if (c != null) ui.arrSeek(c.beat) else ui.arrSeek(o.x / dens.density / a.zoom) } },
                 onLongPress = { o -> if (!inLoopRow(o.y)) cueMenu = hitCue(o.x) },
-                onDoubleTap = { o -> if (!inLoopRow(o.y)) { val b = (o.x / dens.density / a.zoom).let { x -> if (a.snap > 0f) (x / a.snap).roundToInt() * a.snap else x }
+                onDoubleTap = { o -> if (!inLoopRow(o.y)) { val rawB = o.x / dens.density / a.zoom; val b = if (MouseMods.shift && a.snap > 0f) (rawB / a.snap).roundToInt() * a.snap else rawB
                     if (hitCue(o.x) == null) { a.cues.add(Cue(max(0f, b), "Cue ${a.cues.size + 1}")) } } })
         }
         .pointerInput(Unit) {
@@ -608,18 +609,30 @@ private fun Ruler(ui: UiState, totalW: androidx.compose.ui.unit.Dp, hs: ScrollSt
                             loopMode = 4; loopAnchor = snapB(o.x); a.loopS = loopAnchor; a.loopE = loopAnchor + 0.25f
                         }
                     } else {
-                        loopMode = 0
-                        zoomBeat0 = o.x / dens.density / a.zoom
+                        val cHit = hitCue(o.x)
+                        if (cHit != null) {
+                            loopMode = 5
+                            dragCueIdx = a.cues.indexOf(cHit)
+                        } else {
+                            loopMode = 0
+                            zoomBeat0 = o.x / dens.density / a.zoom
+                        }
                     }
                 },
-                onDragEnd = { if (loopMode > 0) { loopMode = 0; a.loopOn = true; ui.arrLoopPush() } },
-                onDragCancel = { loopMode = 0 }) { ch, drag ->
+                onDragEnd = { if (loopMode in 1..4) { a.loopOn = true; ui.arrLoopPush() }; loopMode = 0; dragCueIdx = -1 },
+                onDragCancel = { loopMode = 0; dragCueIdx = -1 }) { ch, drag ->
                 ch.consume()
                 when (loopMode) {
                     1 -> { val b = snapB(ch.position.x); a.loopS = min(b, a.loopE - 0.25f); a.loopOn = true }
                     2 -> { val b = snapB(ch.position.x); a.loopE = max(b, a.loopS + 0.25f); a.loopOn = true }
                     3 -> { val ns = max(0f, snapB(ch.position.x) - loopAnchor); a.loopS = ns; a.loopE = ns + loopLen0; a.loopOn = true }
                     4 -> { val b = snapB(ch.position.x); a.loopS = min(loopAnchor, b); a.loopE = max(max(loopAnchor, b), a.loopS + 0.25f); a.loopOn = true }
+                    5 -> if (dragCueIdx in a.cues.indices) {
+                        val rawB = max(0f, ch.position.x / dens.density / a.zoom)
+                        val nb = if (MouseMods.shift && a.snap > 0f) (rawB / a.snap).roundToInt() * a.snap else rawB
+                        val oldC = a.cues[dragCueIdx]
+                        a.cues[dragCueIdx] = oldC.copy(beat = nb)
+                    }
                     else -> {
                         if (kotlin.math.abs(drag.y) > 0.2f) {
                             val old = a.zoom
@@ -912,18 +925,30 @@ private fun PlaceBlock(ui: UiState, t: TrackUi, p: Place, dens: androidx.compose
             val w = size.width; val h = size.height; val hh = (14f * dens.density).coerceAtMost(h * 0.45f)
             val bodyH = (h - hh).coerceAtLeast(4f); val midY = hh + bodyH * 0.5f
             drawRect(Color.Black.copy(alpha = 0.22f), Offset.Zero, Size(w, hh))
-            // Форма волны для аудио-клипа
+            // Сплошная форма волны Peak + RMS в стиле Ableton Live
             if (peaks != null && srcBeats > 0.05f) {
-                val cols = (w / (2.5f * dens.density)).toInt().coerceIn(8, 180)
-                val cw = w / cols
-                for (c in 0 until cols) {
+                val cols = (w / (1.25f * dens.density)).toInt().coerceIn(16, 360)
+                val peakPath = Path(); val rmsPath = Path()
+                val topPts = FloatArray(cols + 1); val botPts = FloatArray(cols + 1)
+                val rmsTop = FloatArray(cols + 1); val rmsBot = FloatArray(cols + 1)
+                for (c in 0..cols) {
                     val beatPos = p.off + (c.toFloat() / cols) * p.len
                     val localB = if (loopOn || MouseMods.ctrl) (beatPos % baseLen) else beatPos
-                    if (localB < 0f || localB > srcBeats) continue
-                    val bin = ((localB / srcBeats) * 64f).toInt().coerceIn(0, 63)
-                    val amp = maxOf(-peaks[bin * 2], peaks[bin * 2 + 1]).coerceIn(0.03f, 1f) * bodyH * 0.46f
-                    drawRect(Color.Black.copy(alpha = 0.48f), Offset(c * cw, midY - amp), Size((cw * 0.78f).coerceAtLeast(1.2f), amp * 2f))
+                    val fBin = ((localB.coerceIn(0f, srcBeats) / srcBeats) * 63f).coerceIn(0f, 63f)
+                    val b0 = fBin.toInt().coerceIn(0, 63); val b1 = (b0 + 1).coerceIn(0, 63); val fr = fBin - b0
+                    val pkHi = (peaks[b0 * 2 + 1] * (1f - fr) + peaks[b1 * 2 + 1] * fr).coerceIn(0.02f, 1f)
+                    val pkLo = (-peaks[b0 * 2] * (1f - fr) - peaks[b1 * 2] * fr).coerceIn(0.02f, 1f)
+                    val amp = maxOf(pkHi, pkLo) * bodyH * 0.46f
+                    topPts[c] = midY - amp; botPts[c] = midY + amp
+                    rmsTop[c] = midY - amp * 0.56f; rmsBot[c] = midY + amp * 0.56f
                 }
+                peakPath.moveTo(0f, topPts[0]); rmsPath.moveTo(0f, rmsTop[0])
+                for (c in 1..cols) { val x = (c.toFloat() / cols) * w; peakPath.lineTo(x, topPts[c]); rmsPath.lineTo(x, rmsTop[c]) }
+                for (c in cols downTo 0) { val x = (c.toFloat() / cols) * w; peakPath.lineTo(x, botPts[c]); rmsPath.lineTo(x, rmsBot[c]) }
+                peakPath.close(); rmsPath.close()
+                drawPath(peakPath, Color.Black.copy(alpha = 0.34f))
+                drawPath(rmsPath, Color.Black.copy(alpha = 0.42f))
+                drawLine(Color.Black.copy(alpha = 0.35f), Offset(0f, midY), Offset(w, midY), 1f)
             }
             // Мини-ноты для MIDI-клипа (0=start, 1=len, 2=pitch, 3=vel) в стиле Ableton Live 11
             if (midiNotes != null && baseLen > 0.05f) {

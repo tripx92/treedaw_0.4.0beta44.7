@@ -57,6 +57,7 @@ object Names {
     val release = listOf("None", "Stop", "Return", "Next", "Previous")
     val warp = listOf("Off", "Re-Pitch", "Beats", "Tones", "Texture", "Complex", "Complex Pro")
     val inst = listOf("Analog Poly", "Hybrid", "Wave Morph", "FM Four", "Drum Kit", "Sampler", "Pluck", "Wavetable", "Pure Sub", "Genome", "Drum Synth", "Vortex 4", "Slicer", "GravSynth")
+    val activeFxTypes = listOf(0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27, 28)
     val fx = listOf("Filter", "Compressor", "EQ", "Saturator", "Bitcrush", "Chorus", "Phaser", "Flanger", "Delay", "Reverb", "Tremolo/Pan", "Gate", "Pump", "Utility", "Stutter", "Ring Mod", "Limiter", "OTT", "Multi-FX / OTT", "Phase Disperser", "Morph Rack", "Beat Repeat", "Vocal Strip", "EQ Eight", "Looplet", "MB / M-S Rack", "S4BR", "Studio EQ", "GravFX")
     val modType = listOf("Off", "LFO", "Steps", "Env Follow", "Macro", "Velocity", "Clip Pos")
     val lfoShape = listOf("Sine", "Tri", "Saw", "Square", "S&H", "Smooth")
@@ -484,14 +485,14 @@ class UiState(val ctx: Context) {
     // ---------------- параметры
     private fun applyTrack(t: TrackUi, p: Int, v: Float) {
         Native.trk(t.id, p, v); if (p <= 3) arrRecordAuto(t.id, p, v)
-        val idx = intArrayOf(3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 2, 1, 172, 173, 174, 175)[p]
+        val idx = intArrayOf(3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 2, 1, 172, 173, 174, 175, 819)[p]
         t.cfg = t.cfg.copyOf().also { it[idx] = v }
         if (p == Native.T_ARM && v > 0.5f && t.type == 0) Native.armBuffer(t.id)
         if (p == Native.T_ARM || p == Native.T_MON) syncInput()
     }
     fun setChainParam(t: TrackUi, code: Int, v: Float) { Native.trk(t.id, code, v); val a = FloatArray(820); if (Native.trackCfg(t.id, a)) t.cfg = a }
     fun setTrack(t: TrackUi, p: Int, v: Float) {
-        val idx = intArrayOf(3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 2, 1, 172, 173, 174, 175)[p]; val before = t.cfg[idx]
+        val idx = intArrayOf(3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 2, 1, 172, 173, 174, 175, 819)[p]; val before = t.cfg[idx]
         applyTrack(t, p, v)
         val lp = when (p) { Native.T_VOL -> 0; Native.T_PAN -> 1; Native.T_SENDA -> 2; Native.T_SENDB -> 3; else -> -1 }
         if (lp >= 0) CaptureAuto.touch(this, t.id, lp, v)

@@ -156,20 +156,30 @@ fun HarmonyEngineCard(ui: UiState, t: TrackUi) {
                 Chooser(Notes.names, ui.keyRoot, { ui.keyRoot = it }, Modifier.width(48.dp))
                 Chooser(ui.scaleNames, ui.keyScale, { ui.keyScale = it }, Modifier.weight(1f))
             }
+            var arpOct by remember(t.id) { mutableIntStateOf(1) }
+            var randCh by remember(t.id) { mutableFloatStateOf(0f) }
+            var velHum by remember(t.id) { mutableFloatStateOf(0f) }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Chooser(listOf("Chord", "Strum", "Arp", "Pulse"), h.mode, { h.mode = it; ui.hxPushAll(t) }, Modifier.weight(1f))
-                Chooser(listOf("Triad", "7th", "9th", "11th"), h.ext, { h.ext = it; ui.hxPushAll(t) }, Modifier.width(64.dp))
-                if (h.mode >= 2) Chooser(listOf("1/8", "1/16", "1/8T", "1/4"), h.rate, { h.rate = it; ui.hxPushAll(t) }, Modifier.width(56.dp))
+                Chooser(listOf("Chord", "Strum", "Arp", "Pulse", "Scale"), h.mode, { h.mode = it; ui.hxPushAll(t) }, Modifier.weight(1f))
+                if (h.mode != 4) Chooser(listOf("Triad", "7th", "9th", "11th"), h.ext, { h.ext = it; ui.hxPushAll(t) }, Modifier.width(60.dp))
+                if (h.mode in 2..3) Chooser(listOf("1/8", "1/16", "1/8T", "1/4"), h.rate, { h.rate = it; ui.hxPushAll(t) }, Modifier.width(52.dp))
+                if (h.mode == 2) Chooser(listOf("1O", "2O", "3O", "4O"), arpOct - 1, { arpOct = it + 1; Native.c(Native.OP_HARM_SET, t.id, 12, 0, arpOct.toFloat(), 0f) }, Modifier.width(42.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(if (h.mode == 1) "Strum" else "Gate", color = Pal.dim, fontSize = 9.sp, modifier = Modifier.width(34.dp))
+                Text(if (h.mode == 1) "Strum" else "Len", color = Pal.dim, fontSize = 9.sp, modifier = Modifier.width(30.dp))
                 if (h.mode == 1) {
                     HSlider(h.strum / 400f, { h.strum = (it * 400f).toInt().toFloat(); ui.hxPushAll(t) }, Modifier.weight(1f).height(14.dp), Pal.blue)
                     Text("${h.strum.toInt()}ms", color = Pal.text, fontSize = 9.sp)
                 } else {
-                    HSlider((h.gate - 0.05f) / 0.95f, { h.gate = 0.05f + it * 0.95f; ui.hxPushAll(t) }, Modifier.weight(1f).height(14.dp), Pal.blue)
+                    HSlider((h.gate - 0.05f) / 1.95f, { h.gate = 0.05f + it * 1.95f; ui.hxPushAll(t) }, Modifier.weight(1f).height(14.dp), Pal.blue)
                     Text("${(h.gate * 100).toInt()}%", color = Pal.text, fontSize = 9.sp)
                 }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Rnd", color = Pal.dim, fontSize = 9.sp, modifier = Modifier.width(24.dp))
+                HSlider(randCh, { randCh = it; Native.c(Native.OP_HARM_SET, t.id, 13, 0, it, 0f) }, Modifier.weight(1f).height(14.dp), Pal.orange)
+                Text("Vel", color = Pal.dim, fontSize = 9.sp, modifier = Modifier.width(20.dp))
+                HSlider(velHum, { velHum = it; Native.c(Native.OP_HARM_SET, t.id, 15, 0, it, 0f) }, Modifier.weight(1f).height(14.dp), Pal.green)
             }
         }
         return

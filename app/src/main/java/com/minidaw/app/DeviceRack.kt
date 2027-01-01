@@ -81,7 +81,7 @@ fun UiState.bindRoute(t: TrackUi, src: Int, tgt: Int, slot: Int, param: Int, dep
 @Composable
 fun Knob(label: String, value: Float, text: String, color: Color, onChange: (Float) -> Unit, modifier: Modifier = Modifier,
          default: Float? = null, bipolar: Boolean = false, edit: NumEdit? = null, mods: List<Pair<Color, Float>> = emptyList(),
-         bindColor: Color? = null, bindDepth: Float = 0f, onBind: ((Float) -> Unit)? = null, knob: Dp = 50.dp) {
+         bindColor: Color? = null, bindDepth: Float = 0f, onBind: ((Float) -> Unit)? = null, knob: Dp = 50.dp, darkBg: Boolean = false) {
     var open by remember { mutableStateOf(false) }
     val ed = edit ?: NumEdit(value * 100f, 0f, 100f, "%", 0, 5f, 1f) { x -> onChange(x / 100f) }   // у каждой ручки есть ручной ввод (запасной - в процентах шкалы)
     if (open) NumEditDialog(label, ed) { open = false }
@@ -94,7 +94,7 @@ fun Knob(label: String, value: Float, text: String, color: Color, onChange: (Flo
         else Help.clearHover("$label ($text)")
     }
     Column(modifier.width(knob + 10.dp).hoverable(hov), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, fontSize = 9.sp, color = if (Pal.live) Color(0xFF1C1C1C) else Pal.text.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 1.dp))   // как в Live: имя параметра сверху, значение под ручкой
+        Text(label, fontSize = 9.sp, fontWeight = if (darkBg) FontWeight.SemiBold else FontWeight.Normal, color = if (darkBg) Color(0xFFE2E8F0) else if (Pal.live) Color(0xFF1C1C1C) else Pal.text.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 1.dp))   // как в Live: имя параметра сверху, значение под ручкой
         Canvas(Modifier.size(knob)
             .mouseButtons(ctrlClick = true,
                 onSecondary = { if (!binding) open = true },
@@ -662,7 +662,11 @@ private fun FxCard(
             if (posIdx > 0) Btn("◀", false, Modifier.size(20.dp)) { ui.moveFx(t, slot, activeSlots[posIdx - 1]) }
             if (posIdx >= 0 && posIdx < activeSlots.lastIndex) Btn("▶", false, Modifier.size(20.dp)) { ui.moveFx(t, slot, activeSlots[posIdx + 1]) }
         }
-        Chooser(listOf("— empty —") + Names.fx, type + 1, { ui.setFxType(t, slot, it - 1) }, Modifier.width(104.dp))
+        run {
+            val menuIds = if (type == 2 || type == 23) listOf(type) + Names.activeFxTypes else Names.activeFxTypes
+            val selIdx = if (type < 0) 0 else menuIds.indexOf(type).let { if (it >= 0) it + 1 else 0 }
+            Chooser(listOf("— empty —") + menuIds.map { Names.fx[it] }, selIdx, { ui.setFxType(t, slot, if (it == 0) -1 else menuIds[it - 1]) }, Modifier.width(104.dp))
+        }
         if (type >= 0) Btn("⤢", false, Modifier.size(22.dp), Pal.blue) { expanded = true }
     }) {
         if (type < 0) { Text(L("Пустой слот: выберите эффект", "Empty slot: pick an effect"), color = Pal.dim, fontSize = 10.sp); return@DeviceCard }
@@ -1869,7 +1873,7 @@ fun DeviceRack(ui: UiState, t: TrackUi, availH: androidx.compose.ui.unit.Dp = 0.
                 AudioChainConnector(level = fxMeters.getOrElse(slot) { trkLv })
             }
             if (firstFreeFx != null) {
-                DropDeviceZone("Drop Audio Effects Here", L("Добавить аудиоэффект в цепочку обработки (слот ${firstFreeFx + 1} из 32).", "Add an audio effect to the track chain (slot ${firstFreeFx + 1} of 32)."), Pal.yellow, listOf(L("+ Добавить эффект…", "+ Add Audio Effect…")) + Names.fx, { ui.setFxType(t, firstFreeFx, it) })
+                DropDeviceZone("Drop Audio Effects Here", L("Добавить аудиоэффект в цепочку обработки (слот ${firstFreeFx + 1} из 32).", "Add an audio effect to the track chain (slot ${firstFreeFx + 1} of 32)."), Pal.yellow, listOf(L("+ Добавить эффект…", "+ Add Audio Effect…")) + Names.activeFxTypes.map { Names.fx[it] }, { ui.setFxType(t, firstFreeFx, Names.activeFxTypes[it]) })
                 AudioChainConnector(level = trkLv)
             }
             TrackCard(ui, t)

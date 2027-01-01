@@ -132,7 +132,7 @@ fun UiState.arrLoopFromSel() {
     val a = arr; if (a.selEnd - a.selStart < 0.25f) { message = "Выделите диапазон на линейке (протяжка) или протяните полосу Loop внизу линейки"; return }
     a.loopS = max(0f, kotlin.math.round(a.selStart * 4f) / 4f); a.loopE = max(a.loopS + 0.25f, kotlin.math.round(a.selEnd * 4f) / 4f); a.loopOn = true; arrLoopPush()
 }
-fun UiState.arrAddCue() { val b = snap[0]; if (arr.cues.none { kotlin.math.abs(it.beat - b) < 0.05f }) arr.cues.add(Cue(max(0f, b), "Cue ${arr.cues.size + 1}")) }
+fun UiState.arrAddCue() { val b = if (phBeat > 0.0001f) phBeat else snap[0]; if (arr.cues.none { kotlin.math.abs(it.beat - b) < 0.005f }) arr.cues.add(Cue(max(0f, b), "Cue ${arr.cues.size + 1}")) }
 fun UiState.arrPrevCue() { val b = snap[0]; arr.cues.filter { it.beat < b - 0.05f }.maxByOrNull { it.beat }?.let { arrSeek(it.beat) } ?: arrSeek(0f) }
 fun UiState.arrNextCue() { val b = snap[0]; arr.cues.filter { it.beat > b + 0.05f }.minByOrNull { it.beat }?.let { arrSeek(it.beat) } }
 fun UiState.arrPunchPush() { Native.arrPunch(arr.punchOn, arr.punchIn, arr.punchOut) }

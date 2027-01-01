@@ -33,7 +33,7 @@ object Native {
     // параметры трека (OP_TRK_SET)
     const val T_VOL = 0; const val T_PAN = 1; const val T_SENDA = 2; const val T_SENDB = 3; const val T_ACTIVE = 4; const val T_SOLO = 5
     const val T_XF = 6; const val T_ARM = 7; const val T_MON = 8; const val T_STRIP = 9; const val T_CUT = 10; const val T_RES = 11
-    const val T_DRIVE = 12; const val T_PARENT = 13; const val T_TYPE = 14; const val T_FROZEN = 15; const val T_DELAY = 16; const val T_PREA = 17; const val T_PREB = 18
+    const val T_DRIVE = 12; const val T_PARENT = 13; const val T_TYPE = 14; const val T_FROZEN = 15; const val T_DELAY = 16; const val T_PREA = 17; const val T_PREB = 18; const val T_SENDS_ONLY = 19
 
     // параметры клипа (OP_CLIP_SET)
     const val C_GAIN = 0; const val C_TRANSPOSE = 1; const val C_LOOP = 2; const val C_WARP = 4; const val C_LEN = 5; const val C_LMODE = 6

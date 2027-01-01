@@ -101,45 +101,70 @@ fun TreeGraph(ui: UiState, modifier: Modifier) {
             }
         }
     }) {
+        val gridStep = 28f * zm
+        if (gridStep >= 8f) {
+            val gCol = Color.White.copy(alpha = 0.04f)
+            var gx = ox % gridStep; while (gx < size.width) { drawLine(gCol, Offset(gx, 0f), Offset(gx, size.height), 1f); gx += gridStep }
+            var gy = oy % gridStep; while (gy < size.height) { drawLine(gCol, Offset(0f, gy), Offset(size.width, gy), 1f); gy += gridStep }
+        }
         withTransform({ translate(ox, oy); scale(zm, zm, Offset.Zero) }) {
-            // соединения
+            val pulseT = (ui.tick % 40) / 40f
             for (g in nodes.values) {
                 val p = tr.byId(g.n.parent)?.let { nodes[it.id] } ?: continue
                 val a = Offset(p.x + CW, p.y + p.h / 2f); val b = Offset(g.x, g.y + g.h / 2f)
                 val active = tr.cur == g.n.id || tr.ov == g.n.id; val next = tr.pend == g.n.id
-                val col = if (active) Pal.orange else if (next) Pal.green else if (g.n.flags and SF_FILL != 0) Pal.yellow.copy(alpha = 0.6f) else Color(0xFF4A505E)
+                val col = if (active) Color(0xFFF97316) else if (next) Color(0xFF34D399) else if (g.n.flags and SF_FILL != 0) Pal.yellow.copy(alpha = 0.7f) else Color(0xFF475569)
                 val path = Path().apply { moveTo(a.x, a.y); cubicTo(a.x + GX * 0.6f, a.y, b.x - GX * 0.6f, b.y, b.x, b.y) }
-                drawPath(path, col, style = Stroke(if (active || next) 3f else 1.6f, pathEffect = if (g.n.variantOf >= 0) PathEffect.dashPathEffect(floatArrayOf(8f, 6f)) else null))
+                drawPath(path, col, style = Stroke(if (active || next) 3.2f else 1.8f, pathEffect = if (g.n.variantOf >= 0) PathEffect.dashPathEffect(floatArrayOf(8f, 6f)) else null))
+                drawCircle(col, 3.2f, a); drawCircle(col, 3.2f, b)
+                if (active || next) {
+                    val u = pulseT; val inv = 1f - u; val c1x = a.x + GX * 0.6f; val c2x = b.x - GX * 0.6f
+                    val px = inv*inv*inv*a.x + 3*inv*inv*u*c1x + 3*inv*u*u*c2x + u*u*u*b.x
+                    val py = inv*inv*inv*a.y + 3*inv*inv*u*a.y + 3*inv*u*u*b.y + u*u*u*b.y
+                    drawCircle(Color.White, 4.2f, Offset(px, py))
+                }
                 if (p.n.nextChance > 0f && g.n.flags and SF_FILL == 0) {
-                    paint.textSize = 11f; paint.color = android.graphics.Color.argb(230, 230, 230, 230)
-                    drawContext.canvas.nativeCanvas.drawText("${Math.round(p.n.nextChance * 100f)}%", (a.x + b.x) / 2f - 10f, (a.y + b.y) / 2f - 3f, paint)
+                    paint.textSize = 10f; paint.color = android.graphics.Color.argb(235, 125, 211, 252)
+                    drawContext.canvas.nativeCanvas.drawText("${Math.round(p.n.nextChance * 100f)}%", (a.x + b.x) / 2f - 10f, (a.y + b.y) / 2f - 4f, paint)
                 }
             }
-            // карточки
             for (g in nodes.values) {
                 val n = g.n; val isCur = tr.cur == n.id; val isOv = tr.ov == n.id; val isPend = tr.pend == n.id; val fill = n.flags and SF_FILL != 0
-                val border = if (isOv) Pal.yellow else if (isCur) Pal.orange else if (isPend) Pal.green else if (tr.sel == n.id) Pal.text else Pal.line
-                drawRoundRect(if (fill) Color(0xFF2A2514) else Pal.panel2, Offset(g.x, g.y), Size(CW, g.h), CornerRadius(6f))
-                drawRoundRect(border, Offset(g.x, g.y), Size(CW, g.h), CornerRadius(6f), style = Stroke(if (isCur || isOv || isPend || tr.sel == n.id) 3f else 1f))
-                paint.color = android.graphics.Color.argb(255, 235, 240, 245); paint.textSize = 14f
-                drawContext.canvas.nativeCanvas.drawText(fit((if (ui.sectionHasCode(n)) "⌁ " else "") + n.name, CW - 14f, paint), g.x + 8f, g.y + 17f, paint)
-                paint.color = android.graphics.Color.argb(200, 130, 160, 175); paint.textSize = 10f
-                val tag = (if (fill) "FILL " else "") + (if (n.variantOf >= 0) "var · " else "") + String.format(java.util.Locale.US, "%.1f", n.len / 4f) + " bars" + (if (n.repeats > 0) " ×${n.repeats}" else "")
-                drawContext.canvas.nativeCanvas.drawText(fit(tag, CW - 14f, paint), g.x + 8f, g.y + 30f, paint)
-                if (!fill) {   // прогресс секции
-                    val pr = if (isCur || isOv) (tr.phase / max(1f, n.len)).coerceIn(0f, 1f) else 0f
-                    drawRect(Color(0xFF0E1014), Offset(g.x + 8f, g.y + 36f), Size(CW - 16f, 6f))
-                    if (pr > 0f) drawRect(if (isOv) Pal.yellow else Pal.orange, Offset(g.x + 8f, g.y + 36f), Size((CW - 16f) * pr, 6f))
+                val border = if (isOv) Pal.yellow else if (isCur) Color(0xFFF97316) else if (isPend) Color(0xFF34D399) else if (tr.sel == n.id) Color(0xFF38BDF8) else Color(0xFF334155)
+                val bgCol = if (isCur) Color(0xFF251812) else if (isPend) Color(0xFF10241E) else if (fill) Color(0xFF282212) else Color(0xFF111827)
+                drawRoundRect(bgCol, Offset(g.x, g.y), Size(CW, g.h), CornerRadius(7f))
+                drawRoundRect(border, Offset(g.x, g.y), Size(CW, g.h), CornerRadius(7f), style = Stroke(if (isCur || isOv || isPend || tr.sel == n.id) 2.6f else 1.2f))
+                paint.color = android.graphics.Color.argb(255, 241, 245, 249); paint.textSize = 13f
+                drawContext.canvas.nativeCanvas.drawText(fit((if (ui.sectionHasCode(n)) "⌁ " else "") + n.name, CW - 54f, paint), g.x + 8f, g.y + 16f, paint)
+                val stBadge = if (isOv) "FILL" else if (isCur) "LIVE" else if (isPend) "NEXT" else if (fill) "FILL" else ""
+                if (stBadge.isNotEmpty()) {
+                    val bCol = if (isCur) Color(0xFFF97316) else if (isPend) Color(0xFF34D399) else Pal.yellow
+                    drawRoundRect(bCol.copy(alpha = 0.25f), Offset(g.x + CW - 42f, g.y + 5f), Size(35f, 13f), CornerRadius(3f))
+                    paint.color = android.graphics.Color.WHITE; paint.textSize = 9f
+                    drawContext.canvas.nativeCanvas.drawText(stBadge, g.x + CW - 37f, g.y + 14f, paint)
                 }
-                // кнопки ▶ Q ⇄ FILL
-                val labels = listOf("▶", "Q", "⇄", "FILL"); val cols = listOf(Pal.green, Pal.blue, Pal.blue, if (isOv) Pal.yellow else Pal.btn)
+                paint.color = android.graphics.Color.argb(210, 148, 163, 184); paint.textSize = 10f
+                val tag = (if (n.variantOf >= 0) "var · " else "") + String.format(java.util.Locale.US, "%.1f", n.len / 4f) + " bars" + (if (n.repeats > 0) " ×${n.repeats}" else "") + " · ${n.places.size} clp"
+                drawContext.canvas.nativeCanvas.drawText(fit(tag, CW - 14f, paint), g.x + 8f, g.y + 29f, paint)
+                if (!fill) {
+                    val pr = if (isCur || isOv) (tr.phase / max(1f, n.len)).coerceIn(0f, 1f) else 0f
+                    drawRoundRect(Color(0xFF070B14), Offset(g.x + 8f, g.y + 34f), Size(CW - 16f, 8f), CornerRadius(2f))
+                    val span = max(1f, n.len)
+                    for (pl in n.places) {
+                        val px0 = g.x + 8f + (pl.start / span).coerceIn(0f, 1f) * (CW - 16f)
+                        val pw = ((pl.len / span) * (CW - 16f)).coerceIn(2f, CW - 16f)
+                        val tCol = ui.tracks.getOrNull(pl.track)?.let { TRACK_PALETTE[it.colorIdx.coerceIn(0, TRACK_PALETTE.lastIndex)] } ?: Color(0xFF38BDF8)
+                        drawRect(tCol.copy(alpha = 0.75f), Offset(px0, g.y + 35f), Size(pw, 6f))
+                    }
+                    if (pr > 0f) drawRect(Color.White, Offset(g.x + 8f + (CW - 16f) * pr - 1f, g.y + 33f), Size(2f, 10f))
+                }
+                val labels = listOf("▶", "Q", "⇄", "FILL"); val cols = listOf(Color(0xFF34D399), Color(0xFF38BDF8), Color(0xFFA78BFA), if (isOv) Pal.yellow else Color(0xFF64748B))
                 for (i in 0..3) {
                     val bx = g.x + i * CW / 4f + 2f; val by = g.y + g.h - BTN_H + 1f
-                    drawRoundRect(cols[i].copy(alpha = 0.35f), Offset(bx, by), Size(CW / 4f - 4f, BTN_H - 4f), CornerRadius(3f))
-                    paint.color = android.graphics.Color.WHITE; paint.textSize = 12f
+                    drawRoundRect(cols[i].copy(alpha = 0.32f), Offset(bx, by), Size(CW / 4f - 4f, BTN_H - 4f), CornerRadius(3f))
+                    paint.color = android.graphics.Color.WHITE; paint.textSize = 11f
                     val tw = paint.measureText(labels[i]); drawContext.canvas.nativeCanvas.drawText(labels[i], bx + (CW / 4f - 4f - tw) / 2f, by + 13f, paint)
                 }
-                if (isCur) drawCircle(Pal.orange, 4f, Offset(g.x + CW - 8f, g.y + 8f)) else if (isPend) drawCircle(Pal.green, 4f, Offset(g.x + CW - 8f, g.y + 8f)) else if (isOv) drawCircle(Pal.yellow, 4f, Offset(g.x + CW - 8f, g.y + 8f))
             }
         }
     }
