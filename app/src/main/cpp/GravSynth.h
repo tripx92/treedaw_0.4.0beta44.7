@@ -144,9 +144,7 @@ private:
     static constexpr int NV = 6;
     V vs[NV]; uint32_t clock = 0; float ext[GSX_N]; float tele[GSX_T_END] = {};
     Reverb rev; float chL[4096] = {}, chR[4096] = {}; int chW = 0; double lfo = 0.0; long tailLeft = 0;
-    struct ScopeFrame { float phase=0,stage=0,hPlus=0,hCross=0,radius=1,angle=0,flash=0,level=0; };
-    ScopeFrame ring[64]; std::atomic<int> wp{0};
-    ScopeFrame latestScope() const { return ring[(wp.load(std::memory_order_acquire) - 1) & 63]; }
+
 
     void start(V& x, int note, float vel) {
         x.reset(); x.on = true; x.gate = true; x.note = note; x.vel = vel; x.age = ++clock;
@@ -156,6 +154,9 @@ private:
         x.env.kill(); x.env.on();
     }
 public:
+    struct ScopeFrame { float phase=0,stage=0,hPlus=0,hCross=0,radius=1,angle=0,flash=0,level=0; };
+    ScopeFrame ring[64]; std::atomic<int> wp{0};
+    ScopeFrame latestScope() const { return ring[(wp.load(std::memory_order_acquire) - 1) & 63]; }
     GravSynth() {
         type = 13;
         const float d[16] = {0.5f, 0.6f, 0.5f, 0.f, 0.4f, 0.25f, 0.f, 0.15f, 0.f, 0.6f, 1.f, 0.35f, 0.7f, 0.f, 0.f, 0.5f};
