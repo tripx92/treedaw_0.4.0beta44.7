@@ -193,7 +193,6 @@ private fun AudioChainConnector(level: Float) {
 
 internal val LocalDispHeight = androidx.compose.runtime.compositionLocalOf { 84.dp }
 
-@Composable
 private val collapsedCards = mutableStateMapOf<String, Boolean>()
 
 @Composable

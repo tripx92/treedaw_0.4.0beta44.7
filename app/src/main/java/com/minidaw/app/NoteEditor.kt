@@ -542,7 +542,7 @@ fun PianoRoll(ui: UiState, t: TrackUi, s: Int, readOnly: Boolean, modifier: Modi
                     if (heldKey >= 0) {
                         val rel = heldKey
                         heldKey = -1
-                        ui.scope.launch { delay(180); Native.c(Native.OP_NOTE_OFF, t.id, rel, 0) }
+                        ui.scope.launch { kotlinx.coroutines.delay(180); Native.c(Native.OP_NOTE_OFF, t.id, rel, 0) }
                     }
                     if (r == 1) pinch(v)
                 }
