@@ -1,5 +1,7 @@
 package com.minidaw.app
 
+import kotlinx.coroutines.launch
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.gestures.awaitFirstDown
