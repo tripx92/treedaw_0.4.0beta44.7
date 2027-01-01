@@ -117,6 +117,7 @@ void Engine::applyCmd(const Cmd& c) {
                 case 16: T.delayMs = clampf(f, -100.f, 100.f); break;
                 case 17: T.sendPre[0] = f >= 0.5f; break;
                 case 18: T.sendPre[1] = f >= 0.5f; break;
+                case 19: T.sendsOnly = f > 0.5f; break;
                 case 20: T.rackChains = f > 0.5f; break; case 21: T.chainSel = clampf(f, 0.f, 127.f); break; case 22: T.chSelIdx = (uint8_t)clampf(f, 0.f, 3.f); break;
                 case 24: case 25: case 26: case 27: T.chVol[c.b - 24] = clampf(f, 0.f, 1.f); break;
                 case 28: case 29: case 30: case 31: T.chPan[c.b - 28] = clampf(f, -1.f, 1.f); break;
@@ -129,7 +130,7 @@ void Engine::applyCmd(const Cmd& c) {
         }
         case OP_RET_SET: {
             int r = c.a & 1;
-            if (c.b == 0) retVol[r] = clampf(c.f1, 0.f, 1.f); else if (c.b >= 1 && c.b <= 3) retP[r][c.b - 1] = clampf(c.f1, 0.f, 1.f);
+            if (c.b == 0) retVol[r] = clampf(c.f1, 0.f, 1.f); else if (c.b >= 1 && c.b <= 3) retP[r][c.b - 1] = clampf(c.f1, 0.f, 1.f); else if (c.b == 4) retSend[r] = clampf(c.f1, 0.f, 1.f);
             break;
         }
         case OP_MASTER_SET:
@@ -715,10 +716,12 @@ void Engine::processChunk(int n, const float* inL, const float* inR, float* outL
         float dt = DLY_BEATS[pick(retP[1][0], 7)] * (float)(60.0 * SR / bpm);
         float fb = retP[1][1] * 0.92f, tone = 0.05f + retP[1][2] * 0.9f;
         float pa = 0, pb = 0, qa = 0, qb = 0;
+        float sAB = retSend[0] * retSend[0];
         for (int i = 0; i < n; i++) {
             float a, b, c, d;
             reverb.proc(retL[0][i], retR[0][i], a, b);
-            pingpong.proc(retL[1][i], retR[1][i], dt, fb, tone, 1.f, c, d);
+            float inBL = retL[1][i] + a * sAB, inBR = retR[1][i] + b * sAB;
+            pingpong.proc(inBL, inBR, dt, fb, tone, 1.f, c, d);
             a *= gA; b *= gA; c *= gB; d *= gB;
             mixL[i] += a + c; mixR[i] += b + d;
             pa = std::max(pa, std::fabs(a)); pb = std::max(pb, std::fabs(b)); qa = std::max(qa, std::fabs(c)); qb = std::max(qb, std::fabs(d));
@@ -1010,7 +1013,7 @@ bool Engine::getTrackCfg(int t, float* o) {
     o[0] = T.exists ? 1.f : 0.f; o[1] = T.type; o[2] = (float)T.parent; o[3] = T.vol; o[4] = T.pan; o[5] = T.sendA; o[6] = T.sendB;
     o[7] = T.active ? 1.f : 0.f; o[8] = T.solo ? 1.f : 0.f; o[9] = T.xf; o[10] = T.arm ? 1.f : 0.f; o[11] = T.monitor;
     o[12] = T.stripType; o[13] = T.stripCut; o[14] = T.stripRes; o[15] = T.stripDrive;
-    o[172] = T.frozen ? 1.f : 0.f; o[173] = T.delayMs; o[174] = T.sendPre[0] ? 1.f : 0.f; o[175] = T.sendPre[1] ? 1.f : 0.f;
+    o[172] = T.frozen ? 1.f : 0.f; o[173] = T.delayMs; o[174] = T.sendPre[0] ? 1.f : 0.f; o[175] = T.sendPre[1] ? 1.f : 0.f; o[819] = T.sendsOnly ? 1.f : 0.f;
     o[16] = T.inst ? (float)T.inst->type : -1.f;
     for (int s = 0; s < 4; s++) { o[17 + s] = T.fx[s] ? (float)T.fx[s]->type : -1.f; o[21 + s] = T.fxOn[s] ? 1.f : 0.f; }
     if (T.inst) for (int i = 0; i < 16; i++) o[25 + i] = T.inst->p[i];
@@ -1171,13 +1174,17 @@ void Engine::hxSet(int t, int id, float v) {
         case 2: H.scale = std::max(0, std::min(theory::N_SCALES - 1, i)); break;
         case 3: H.ext = std::max(0, std::min(3, i)); break;
         case 4: H.voicing = std::max(0, std::min(3, i)); break;
-        case 5: { const int m = std::max(0, std::min(3, i)); if (m != H.mode) { H.allOff(); drainHx(t); } H.mode = m; break; }
+        case 5: { const int m = std::max(0, std::min(4, i)); if (m != H.mode) { H.allOff(); drainHx(t); } H.mode = m; break; }
         case 6: H.arpDir = std::max(0, std::min(3, i)); break;
         case 7: H.rate = std::max(0, std::min(3, i)); break;
         case 8: H.strumMs = std::max(0, std::min(400, i)); break;
         case 9: H.vl = v > 0.5f; if (!H.vl) H.prevN = 0; break;
         case 10: H.borrow = v > 0.5f; break;
-        case 11: H.gate = std::max(0.05f, std::min(1.f, v)); break;
+        case 11: H.gate = std::max(0.05f, std::min(2.f, v)); break;
+        case 12: H.arpOct = std::max(1, std::min(4, i)); break;
+        case 13: H.randChance = std::max(0.f, std::min(1.f, v)); break;
+        case 14: H.randSpan = std::max(1, std::min(24, i)); break;
+        case 15: H.velHuman = std::max(0.f, std::min(1.f, v)); break;
     }
 }
 

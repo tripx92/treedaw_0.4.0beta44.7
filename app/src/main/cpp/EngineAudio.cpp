@@ -395,7 +395,7 @@ void Engine::processTrack(int t, int n, const float* inL, const float* inR) {
         if (t == capTrack && !capPre) { capBufL[i] = l; capBufR[i] = r; }
         pl = std::max(pl, std::fabs(l)); pr = std::max(pr, std::fabs(r));
         if (scNeed[1][t]) { scBuf[1][0][t][i] = l; scBuf[1][1][t][i] = r; }
-        dL[i] += l; dR[i] += r;
+        if (!T.sendsOnly) { dL[i] += l; dR[i] += r; }
         if (sa > 0.0001f) { if (prA) { retL[0][i] += L[i] * sg * sa; retR[0][i] += Rr[i] * sg * sa; } else { retL[0][i] += l * sa; retR[0][i] += r * sa; } }
         if (sb > 0.0001f) { if (prB) { retL[1][i] += L[i] * sg * sb; retR[1][i] += Rr[i] * sg * sb; } else { retL[1][i] += l * sb; retR[1][i] += r * sb; } }
         if (scT) { int wq = (scopeW.load(std::memory_order_relaxed) + i) & (SCOPE_N - 1); scopeRing[0][wq] = l; scopeRing[1][wq] = r; }

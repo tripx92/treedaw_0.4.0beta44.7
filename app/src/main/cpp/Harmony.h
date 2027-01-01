@@ -13,7 +13,7 @@ namespace mdaw { namespace hm {
 
 enum Ext { TRIAD = 0, SEVENTH = 1, NINTH = 2, ELEVENTH = 3 };
 enum Voicing { V_CLOSE = 0, V_DROP2 = 1, V_OPEN = 2, V_BASS = 3 };
-enum Mode { M_CHORD = 0, M_STRUM = 1, M_ARP = 2, M_PULSE = 3 };
+enum Mode { M_CHORD = 0, M_STRUM = 1, M_ARP = 2, M_PULSE = 3, M_SCALE = 4 };
 enum ArpDir { A_UP = 0, A_DOWN = 1, A_UPDOWN = 2, A_RANDOM = 3 };
 constexpr int MAXN = 8;
 
@@ -128,7 +128,7 @@ struct Out { uint8_t on; uint8_t p; float v; };
 struct HarmonyFx {
     // параметры
     bool on = false, vl = true, borrow = false;
-    int root = 5, scale = 1, ext = 0, voicing = 0, mode = 0, arpDir = 0, rate = 1, strumMs = 40; float gate = 0.8f;
+    int root = 5, scale = 1, ext = 0, voicing = 0, mode = 0, arpDir = 0, rate = 1, strumMs = 40, arpOct = 1, randSpan = 12; float gate = 0.8f, randChance = 0.f, velHuman = 0.f;
     // выход
     static constexpr int NOUT = 128, NEV = 64, NSRC = 12;
     Out out[NOUT]; int nOut = 0;
@@ -171,8 +171,13 @@ struct HarmonyFx {
             case A_RANDOM: rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; k = (int)(rng % (uint32_t)n); break;
             default: k = arpIdx % n; break;
         }
+        int octShift = (arpOct > 1) ? ((arpIdx / std::max(1, n)) % arpOct) * 12 : 0;
         arpIdx++;
-        const int p = S.ch[k]; emitOn(p, S.vel); sndAdd(S, p);
+        int p = std::max(0, std::min(127, S.ch[k] + octShift));
+        if (randChance > 0.001f) { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; if ((rng & 1023u) / 1023.f < randChance) { rng ^= rng << 13; rng ^= rng >> 17; int delta = ((int)(rng % (uint32_t)(randSpan * 2 + 1)) - randSpan); p = std::max(0, std::min(127, p + delta)); } }
+        float vv = S.vel;
+        if (velHuman > 0.001f) { rng ^= rng << 13; rng ^= rng >> 17; float j = ((rng & 1023u) / 511.5f - 1.f) * velHuman * 0.5f; vv = std::max(0.05f, std::min(1.f, vv + j)); }
+        emitOn(p, vv); sndAdd(S, p);
         schedule(at + std::max(0.05, (double)gate) * stepBeats(), p, 1, s, 0);
     }
     void firePulse(int s, double at) {
@@ -204,7 +209,7 @@ struct HarmonyFx {
             default: for (int i = 0; i < n; i++) { emitOn(c[i], vel); sndAdd(S, c[i]); } break;
         }
     }
-    void sourceOn(int note, float vel) { int c[MAXN]; const int n = chordForNote(root, scale, borrow, note, ext, c); start(note, c, n, vel); }
+    void sourceOn(int note, float vel) { int c[MAXN]; const int n = chordForNote(root, scale, borrow, note, ext, c); if (mode == M_SCALE) { int p = c[0]; if (randChance > 0.001f) { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; if ((rng & 1023u) / 1023.f < randChance) { rng ^= rng << 13; rng ^= rng >> 17; int delta = ((int)(rng % (uint32_t)(randSpan * 2 + 1)) - randSpan); p = std::max(0, std::min(127, p + delta)); } } float vv = vel; if (velHuman > 0.001f) { rng ^= rng << 13; rng ^= rng >> 17; float j = ((rng & 1023u) / 511.5f - 1.f) * velHuman * 0.5f; vv = std::max(0.05f, std::min(1.f, vv + j)); } c[0] = p; start(note, c, 1, vv); } else start(note, c, n, vel); }
     void sourceOff(int note) { const int s = findSrc(note); if (s >= 0) releaseSrc(s); }
     void padOn(int pad, float vel) { int c[MAXN]; const int n = chordForPad(root, scale, borrow, pad, ext, c); start(128 + pad, c, n, vel); }
     void padOff(int pad) { const int s = findSrc(128 + pad); if (s >= 0) releaseSrc(s); }

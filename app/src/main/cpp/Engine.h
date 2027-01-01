@@ -123,6 +123,7 @@ struct Track {
     hm::HarmonyFx hx;   // Harmony Engine: MIDI-процессор перед инструментом
     float delayMs = 0.f;               // Track Delay -100..+100 мс (минус = через PDC)
     bool sendPre[2] = {false, false};
+    bool sendsOnly = false;
     bool rackChains = false; float chainSel = 0.f; uint8_t chSelIdx = 0; float chVol[4] = {0.85f, 0.85f, 0.85f, 0.85f}; float chPan[4] = {0.f, 0.f, 0.f, 0.f}; uint8_t chFlags[4] = {5, 0, 0, 0}; uint8_t chLo[4] = {0, 0, 0, 0}; uint8_t chHi[4] = {127, 127, 127, 127};   // посыл снимается до фейдера (PRE) или после (POST)
 };
 
@@ -297,7 +298,7 @@ private:
     float scBuf[2][2][MAX_TRACKS][CHUNK] = {};   // сайдчейн-копии дорожек: [pre/post][L/R]; живут между чанками (источник обработан позже -> берётся прошлый чанк)
     bool scNeed[2][MAX_TRACKS] = {};
     float retL[2][CHUNK], retR[2][CHUNK], mixL[CHUNK], mixR[CHUNK];
-    float retVol[2] = {0.85f, 0.85f}, retP[2][3] = {{0.6f, 0.4f, 1.f}, {0.2f, 0.45f, 0.6f}};
+    float retVol[2] = {0.85f, 0.85f}, retP[2][3] = {{0.6f, 0.4f, 1.f}, {0.2f, 0.45f, 0.6f}}, retSend[2] = {0.f, 0.f};
     float masterVol = 0.85f, xfPos = 0.5f, metroVol = 0.5f, limCeil = 0.98f; bool metroOn = false, limOn = true; bool clipOn = false; float clipDriveDb = 0.f, clipGain = 1.f; float swingPct = 50.f, grooveAmt = 0.f, grooveQuant = 0.f, grooveRand = 0.f, grooveVel = 1.f; int grooveIdx = 0, grooveBase = 1; int xfCurve = 0;
     Reverb reverb; PingPong pingpong; Limiter limiter; Rng rng;
     mclip::Clipper mclp; mlim::Limiter mlm;   // студийные Master Clipper и Master Limiter (clipOn / limOn - их включение)
