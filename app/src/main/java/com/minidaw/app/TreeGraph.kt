@@ -153,7 +153,7 @@ fun TreeGraph(ui: UiState, modifier: Modifier) {
                     for (pl in n.places) {
                         val px0 = g.x + 8f + (pl.start / span).coerceIn(0f, 1f) * (CW - 16f)
                         val pw = ((pl.len / span) * (CW - 16f)).coerceIn(2f, CW - 16f)
-                        val tCol = ui.tracks.getOrNull(pl.track)?.let { TRACK_PALETTE[it.colorIdx.coerceIn(0, TRACK_PALETTE.lastIndex)] } ?: Color(0xFF38BDF8)
+                        val tCol = ui.tracks.getOrNull(pl.track)?.let { Pal.trackColor(it.color) } ?: Color(0xFF38BDF8)
                         drawRect(tCol.copy(alpha = 0.75f), Offset(px0, g.y + 35f), Size(pw, 6f))
                     }
                     if (pr > 0f) drawRect(Color.White, Offset(g.x + 8f + (CW - 16f) * pr - 1f, g.y + 33f), Size(2f, 10f))

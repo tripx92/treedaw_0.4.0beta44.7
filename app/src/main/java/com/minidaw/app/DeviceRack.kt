@@ -94,7 +94,7 @@ fun Knob(label: String, value: Float, text: String, color: Color, onChange: (Flo
         else Help.clearHover("$label ($text)")
     }
     Column(modifier.width(knob + 10.dp).hoverable(hov), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, fontSize = 9.sp, fontWeight = if (darkBg) FontWeight.SemiBold else FontWeight.Normal, color = if (darkBg) Color(0xFFE2E8F0) else if (Pal.live) Color(0xFF1C1C1C) else Pal.text.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 1.dp))   // как в Live: имя параметра сверху, значение под ручкой
+        Text(label, fontSize = 9.sp, fontWeight = if (darkBg) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal, color = if (darkBg) Color(0xFFE2E8F0) else if (Pal.live) Color(0xFF1C1C1C) else Pal.text.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 1.dp))   // как в Live: имя параметра сверху, значение под ручкой
         Canvas(Modifier.size(knob)
             .mouseButtons(ctrlClick = true,
                 onSecondary = { if (!binding) open = true },

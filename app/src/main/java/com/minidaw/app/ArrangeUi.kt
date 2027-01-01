@@ -631,7 +631,7 @@ private fun Ruler(ui: UiState, totalW: androidx.compose.ui.unit.Dp, hs: ScrollSt
                         val rawB = max(0f, ch.position.x / dens.density / a.zoom)
                         val nb = if (MouseMods.shift && a.snap > 0f) (rawB / a.snap).roundToInt() * a.snap else rawB
                         val oldC = a.cues[dragCueIdx]
-                        a.cues[dragCueIdx] = oldC.copy(beat = nb)
+                        a.cues[dragCueIdx] = Cue(nb, oldC.name)
                     }
                     else -> {
                         if (kotlin.math.abs(drag.y) > 0.2f) {
